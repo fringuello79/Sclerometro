@@ -14,39 +14,84 @@ const rgb2hex = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2, '0'
 const mix = (a, b, t) => rgb2hex(hex2rgb(a).map((v, i) => v + (hex2rgb(b)[i] - v) * t));
 const RED = '#ff1f0f';
 
-/* ---------- auto viste dall'alto (nose in alto) ---------- */
+/* ---------- auto viste dall'alto (muso in alto) ---------- */
+// Disegnate in un riquadro 68x120 e mostrate a 34x60: carrozzeria sfumata, abitacolo in vetro,
+// cerchi, specchietti, fari e dettagli diversi per ogni modello.
 const MODELS = {
-  citycar: {label:'Citycar', w:26, l:44, rx:11, roof:[5,15,16,16], ws:[5,9,16,7], rw:[6,32,14,5]},
-  berlina: {label:'Berlina', w:26, l:56, rx:9,  roof:[5,20,16,18], ws:[5,12,16,9], rw:[5,39,16,7]},
-  suv:     {label:'SUV',     w:30, l:56, rx:7,  roof:[5,18,20,24], ws:[5,10,20,9], rw:[6,43,18,6], rack:1},
-  sportiva:{label:'Sportiva',w:26, l:56, rx:12, roof:[6,24,14,13], ws:[6,15,14,10], rw:[7,38,12,5], stripe:1},
-  furgone: {label:'Furgone', w:30, l:58, rx:6,  roof:[4,13,22,40], ws:[5,5,20,8], rw:null, van:1},
-  cabrio:  {label:'Cabrio',  w:26, l:52, rx:11, roof:null, ws:[5,13,16,6], rw:null, open:1},
+  citycar: {label:'Citycar',  w:44, l:84,  rf:16, rr:15, cab:[22, 66], ci:5, ws:12, rw:9,  sunroof:1},
+  berlina: {label:'Berlina',  w:44, l:108, rf:12, rr:12, cab:[34, 80], ci:5, ws:14, rw:12, trunk:1, grille:1},
+  suv:     {label:'SUV',      w:50, l:108, rf:9,  rr:9,  cab:[28, 92], ci:5, ws:12, rw:9,  rails:1, grille:1},
+  sportiva:{label:'Sportiva', w:46, l:108, rf:18, rr:11, cab:[44, 80], ci:7, ws:14, rw:8,  stripe:1, spoiler:1, pinch:1},
+  furgone: {label:'Furgone',  w:50, l:114, rf:9,  rr:5,  cab:[14, 40], ci:5, ws:14, rw:0,  van:1, grille:1},
+  cabrio:  {label:'Cabrio',   w:44, l:100, rf:14, rr:13, cab:[30, 64], ci:5, ws:9,  rw:0,  open:1},
 };
+let carGid = 0;
 function carSVG(model, color, rage = 0){
   const m = MODELS[model] || MODELS.citycar;
-  const body = mix(color, RED, clamp(rage) * .9);
-  const dark = mix(body, '#000000', .28), light = mix(body, '#ffffff', .35);
-  const W = 34, H = 60, x = (W - m.w) / 2, y = (H - m.l) / 2;
-  const r = a => a && `x="${x + a[0]}" y="${y + a[1]}" width="${a[2]}" height="${a[3]}"`;
-  const wheels = [[-2, m.l * .18], [m.w - 2, m.l * .18], [-2, m.l * .7], [m.w - 2, m.l * .7]]
-    .map(([wx, wy]) => `<rect x="${x + wx - 1}" y="${y + wy}" width="5" height="10" rx="2" fill="#1d1b2e"/>`).join('');
+  const rg = clamp(rage);
+  const body = mix(color, RED, rg * .9);
+  const dark = mix(body, '#000000', .35), mid = mix(body, '#000000', .12), light = mix(body, '#ffffff', .45);
+  const ink = '#1d1b2e', g = 'c' + (++carGid);
+  const W = 68, H = 120, x0 = (W - m.w) / 2, x1 = x0 + m.w, y0 = (H - m.l) / 2, y1 = y0 + m.l;
+  const {rf, rr} = m, bulge = m.van ? .5 : 1.8, pin = m.pinch ? 3 : 0;
+  // carrozzeria: angoli arrotondati e fianchi leggermente bombati sui passaruota
+  const shell = `M${x0 + rf + pin} ${y0} H${x1 - rf - pin} Q${x1} ${y0} ${x1} ${y0 + rf}
+    C${x1 + bulge} ${y0 + m.l * .3} ${x1 + bulge} ${y0 + m.l * .72} ${x1} ${y1 - rr} Q${x1} ${y1} ${x1 - rr} ${y1}
+    H${x0 + rr} Q${x0} ${y1} ${x0} ${y1 - rr} C${x0 - bulge} ${y0 + m.l * .72} ${x0 - bulge} ${y0 + m.l * .3} ${x0} ${y0 + rf}
+    Q${x0} ${y0} ${x0 + rf + pin} ${y0}Z`;
+  // ruote con cerchio
+  const wy = [y0 + m.l * .14, y1 - m.l * .14 - 16];
+  const wheels = wy.flatMap(y => [x0 - 5, x1 - 2]).map((x, k) => {
+    const y = wy[k >> 1];
+    return `<rect x="${x}" y="${y}" width="7" height="16" rx="3" fill="${ink}"/><rect x="${x + (k % 2 ? 3.5 : 1)}" y="${y + 3}" width="2.5" height="10" rx="1.2" fill="#c3cad8"/><path d="M${x + (k % 2 ? 4.75 : 2.25)} ${y + 5}v6" stroke="${ink}" stroke-width=".8"/>`;
+  }).join('');
+  // abitacolo: vetro intorno, tetto al centro
+  const [c0, c1] = m.cab.map(v => y0 + v * m.l / 100), cx0 = x0 + m.ci, cw = m.w - m.ci * 2;
+  let cabin = '';
+  if (m.open) {
+    cabin = `<rect x="${cx0}" y="${c0}" width="${cw}" height="${m.ws}" rx="4" fill="url(#${g}v)" stroke="${ink}" stroke-width="1.6"/>
+      <rect x="${cx0 + 1}" y="${c0 + m.ws + 1}" width="${cw - 2}" height="${c1 - c0 - m.ws + 10}" rx="7" fill="#4a3a33" stroke="${ink}" stroke-width="1.6"/>
+      ${[0, 1].map(r => [0, 1].map(s => `<rect x="${cx0 + 4 + s * (cw / 2 - 1)}" y="${c0 + m.ws + 9 + r * 15}" width="${cw / 2 - 7}" height="12" rx="3.5" fill="#8a6650" stroke="${ink}" stroke-width="1.2"/>`).join('')).join('')}
+      <circle cx="${cx0 + cw * .27}" cy="${c0 + m.ws + 3.5}" r="3.4" fill="none" stroke="${ink}" stroke-width="1.8"/>`;
+  } else {
+    cabin = `<rect x="${cx0}" y="${c0}" width="${cw}" height="${c1 - c0}" rx="${m.van ? 5 : 8}" fill="url(#${g}v)" stroke="${ink}" stroke-width="1.6"/>
+      <rect x="${cx0 + 2.5}" y="${c0 + m.ws}" width="${cw - 5}" height="${c1 - c0 - m.ws - m.rw}" rx="5" fill="url(#${g}b)" stroke="${dark}" stroke-width="1"/>
+      <path d="M${cx0 + 5} ${c0 + m.ws + 4}v${Math.max(4, c1 - c0 - m.ws - m.rw - 10)}" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
+      <path d="M${cx0 + 4} ${c0 + 3}l${cw * .3} 0" stroke="#bfe6ff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>`;
+    if (m.sunroof) cabin += `<rect x="${W / 2 - 7}" y="${c0 + m.ws + 4}" width="14" height="10" rx="3" fill="url(#${g}v)" stroke="${dark}" stroke-width="1"/>`;
+  }
   let extra = '';
-  if (m.stripe) extra += `<rect x="${W / 2 - 3}" y="${y + 1}" width="6" height="${m.l - 2}" fill="#fff" opacity=".85"/>`;
-  if (m.rack) extra += `<path d="M${x + 7} ${y + 21}h${m.w - 14}M${x + 7} ${y + 27}h${m.w - 14}M${x + 7} ${y + 33}h${m.w - 14}" stroke="${dark}" stroke-width="1.6"/>`;
-  if (m.open) extra += `<rect x="${x + 4}" y="${y + 21}" width="${m.w - 8}" height="20" rx="5" fill="#3b2f2a"/><rect x="${x + 6}" y="${y + 23}" width="6" height="7" rx="2" fill="#7a5a48"/><rect x="${x + m.w - 12}" y="${y + 23}" width="6" height="7" rx="2" fill="#7a5a48"/><circle cx="${x + 9}" cy="${y + 22}" r="2.6" fill="none" stroke="#1d1b2e" stroke-width="1.4"/>`;
+  // pieghe del cofano
+  extra += `<path d="M${W / 2 - 8} ${y0 + 6}L${W / 2 - 6} ${c0 - 2}M${W / 2 + 8} ${y0 + 6}L${W / 2 + 6} ${c0 - 2}" stroke="${dark}" stroke-width="1" opacity=".45"/>`;
+  if (m.trunk) extra += `<path d="M${x0 + 7} ${y1 - 16}Q${W / 2} ${y1 - 19} ${x1 - 7} ${y1 - 16}" fill="none" stroke="${dark}" stroke-width="1.2" opacity=".6"/>`;
+  if (m.grille) extra += `<rect x="${W / 2 - 8}" y="${y0 + 1.5}" width="16" height="3" rx="1.5" fill="${ink}" opacity=".75"/>`;
+  if (m.stripe) extra += `<path d="M${W / 2 - 6} ${y0 + 1}V${y1 - 1}M${W / 2 + 6} ${y0 + 1}V${y1 - 1}" stroke="#fff" stroke-width="4" opacity=".9"/>`;
+  if (m.spoiler) extra += `<rect x="${x0 - 1}" y="${y1 - 8}" width="${m.w + 2}" height="5" rx="2" fill="${ink}"/><rect x="${x0 + 3}" y="${y1 - 7}" width="${m.w - 6}" height="1.6" rx=".8" fill="#55607a"/>`;
+  if (m.rails) extra += `<path d="M${cx0 + 3} ${c0 + m.ws + 2}V${c1 - m.rw - 2}M${cx0 + cw - 3} ${c0 + m.ws + 2}V${c1 - m.rw - 2}" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>
+    ${[.35, .65].map(t => `<path d="M${cx0 + 3} ${c0 + m.ws + (c1 - c0 - m.ws - m.rw) * t}H${cx0 + cw - 3}" stroke="${ink}" stroke-width="1.6"/>`).join('')}`;
+  if (m.van) extra += `<rect x="${x0 + 4}" y="${c1 + 3}" width="${m.w - 8}" height="${y1 - c1 - 7}" rx="4" fill="url(#${g}b)" stroke="${dark}" stroke-width="1"/>
+    ${[1, 2, 3, 4, 5].map(k => `<path d="M${x0 + 7} ${c1 + 3 + k * (y1 - c1 - 7) / 6}H${x1 - 7}" stroke="${dark}" stroke-width="1" opacity=".5"/>`).join('')}
+    <path d="M${W / 2} ${y1 - 12}V${y1 - 1}" stroke="${ink}" stroke-width="1.2" opacity=".6"/>`;
+  // specchietti
+  const my = c0 + 3;
+  extra += `<path d="M${x0 + 1} ${my}l-5 -2.5q-2 2 0 5z" fill="${mid}" stroke="${ink}" stroke-width="1.3"/><path d="M${x1 - 1} ${my}l5 -2.5q2 2 0 5z" fill="${mid}" stroke="${ink}" stroke-width="1.3"/>`;
+  // fari (con sopracciglia arrabbiate) e luci posteriori
+  const hy = y0 + 4;
+  const lamp = s => `<path d="M${s < 0 ? x0 + 4 : x1 - 4} ${hy + 1}q${s * -7} -3 ${s * -11} 1l${s * 1} 4q${s * 6} 1 ${s * 10} -1z" fill="#fff4b0" stroke="${ink}" stroke-width="1.2"/>`;
+  extra += lamp(-1) + lamp(1);
+  if (rg > .35) extra += `<path d="M${x0 + 3} ${hy - 2}l11 4M${x1 - 3} ${hy - 2}l-11 4" stroke="${ink}" stroke-width="2.4" stroke-linecap="round" opacity="${clamp((rg - .35) * 2.5)}"/>`;
+  extra += `<rect x="${x0 + 3}" y="${y1 - 4}" width="10" height="3" rx="1.5" fill="#ff3b30" stroke="${ink}" stroke-width=".8"/><rect x="${x1 - 13}" y="${y1 - 4}" width="10" height="3" rx="1.5" fill="#ff3b30" stroke="${ink}" stroke-width=".8"/>`;
+  // maniglie delle porte
+  if (!m.open) extra += `<path d="M${x0 + 1.5} ${(c0 + c1) / 2}h3M${x1 - 1.5} ${(c0 + c1) / 2}h-3" stroke="${ink}" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>`;
   return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <linearGradient id="${g}b" x1="0" x2="1"><stop offset="0" stop-color="${dark}"/><stop offset=".22" stop-color="${body}"/><stop offset=".45" stop-color="${light}"/><stop offset=".7" stop-color="${body}"/><stop offset="1" stop-color="${dark}"/></linearGradient>
+      <linearGradient id="${g}v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f7bb8"/><stop offset="1" stop-color="#1c2744"/></linearGradient>
+    </defs>
     ${wheels}
-    <rect x="${x}" y="${y}" width="${m.w}" height="${m.l}" rx="${m.rx}" fill="${body}" stroke="#1d1b2e" stroke-width="2"/>
-    <rect x="${x + 2}" y="${y + 2}" width="${m.w - 4}" height="${m.l * .4}" rx="${m.rx - 2}" fill="${light}" opacity=".35"/>
-    ${m.ws ? `<rect ${r(m.ws)} rx="3" fill="#2b3a5c"/><rect x="${x + m.ws[0] + 2}" y="${y + m.ws[1] + 1.5}" width="${m.ws[2] * .35}" height="2" rx="1" fill="#9fd6ff"/>` : ''}
-    ${m.roof ? `<rect ${r(m.roof)} rx="4" fill="${dark}"/>` : ''}
-    ${m.rw ? `<rect ${r(m.rw)} rx="2.5" fill="#2b3a5c"/>` : ''}
+    <path d="${shell}" fill="url(#${g}b)" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
+    ${cabin}
     ${extra}
-    <ellipse cx="${x + 5}" cy="${y + 2.5}" rx="3" ry="2" fill="#fff6b0" stroke="#1d1b2e" stroke-width="1"/>
-    <ellipse cx="${x + m.w - 5}" cy="${y + 2.5}" rx="3" ry="2" fill="#fff6b0" stroke="#1d1b2e" stroke-width="1"/>
-    <rect x="${x + 3}" y="${y + m.l - 3}" width="6" height="2.5" rx="1" fill="#ff3b30"/>
-    <rect x="${x + m.w - 9}" y="${y + m.l - 3}" width="6" height="2.5" rx="1" fill="#ff3b30"/>
   </svg>`;
 }
 
@@ -140,24 +185,11 @@ const GAME_STYLE = {
   ]
 };
 function hasWebGL(){ try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } }
-let base = null, mapStyle = store.get('aa.style', 'game');
-function setBase(kind){
-  if (base) map.removeLayer(base);
-  $('map').classList.remove('classic');
-  if (kind === 'game' && window.maplibregl && L.maplibreGL && hasWebGL()) {
-    try { base = L.maplibreGL({style: GAME_STYLE}).addTo(map); }
-    catch { kind = 'classic'; }
-  } else kind = 'classic';
-  if (kind === 'classic') {
-    base = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 20, subdomains: 'abcd', attribution: OSM + ' &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
-    $('map').classList.add('classic');
-  }
-  mapStyle = kind; store.set('aa.style', kind);
-  $('styleBtn').innerHTML = '🗺️ <span class="bl">' + (kind === 'game' ? 'gioco' : 'classica') + '</span>';
-}
-setBase(mapStyle);
-$('styleBtn').onclick = () => setBase(mapStyle === 'game' ? 'classic' : 'game');
+// Mappa unica in stile gioco. Solo se il computer non ha WebGL si usa la mappa standard di OpenStreetMap.
+if (window.maplibregl && L.maplibreGL && hasWebGL()) {
+  try { L.maplibreGL({style: GAME_STYLE}).addTo(map); }
+  catch { L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: OSM}).addTo(map); }
+} else L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: OSM}).addTo(map);
 
 /* ---------- stato ---------- */
 const ME = store.get('aa.me', null) || {

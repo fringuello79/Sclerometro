@@ -6,7 +6,6 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:0 16px;font-weight:600}
 button:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 #map{position:fixed;inset:0;background:#8fd16a}
-.classic .leaflet-tile-pane{filter:saturate(1.5) contrast(1.05)}
 
 /* barra in alto */
 header{flex-wrap:wrap;position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;z-index:1000;display:flex;gap:8px;align-items:center;pointer-events:none}
@@ -153,7 +152,6 @@ header .grow{flex:1}
   .logo span{display:none}
   .coffee span{display:none}
   #mic .t{display:none}
-  #styleBtn{display:none}
   #favs{top:auto;bottom:96px;max-height:38vh}
   .login{grid-template-columns:minmax(0,1fr)}
   .stage{grid-template-columns:90px minmax(0,1fr)}

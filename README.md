@@ -19,6 +19,7 @@ La mappa giocosa delle auto arrabbiate. Ogni automobilista collegato è un'autom
 - **📯 Clacson:** tocca un'auto entro 3 km e suonale.
 - **★ Preferiti:** salvati nel tuo account. Vedi chi è online, a che distanza e quanto è arrabbiato.
 - **Messaggi privati:** tocca un'automobilina e scrivi. Li leggete solo voi due.
+- **Mappa:** strade vere di OpenStreetMap in stile videogioco (OpenFreeMap), senza chiavi da configurare.
 - **Auto di prova:** spente di serie, si accendono da 💬 → "Prova".
 
 ## Metterlo online con GitHub Pages
