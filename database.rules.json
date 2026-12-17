@@ -1,0 +1,78 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "name": {
+          ".validate": "newData.isString() && newData.val().toLowerCase() + '@sclerometro.app' === auth.token.email"
+        },
+        "favs": {
+          "$f": { ".validate": "newData.isString() && newData.val().length <= 20" }
+        },
+        "t": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
+    "cars": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name', 'lat', 'lng', 't']) && newData.child('name').val() === root.child('users/' + $uid + '/name').val()",
+        "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+        "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "t": { ".validate": "newData.val() === now" },
+        "city": { ".validate": "newData.isString() && newData.val().length <= 60" }
+      }
+    },
+    "msgs": {
+      ".read": "auth != null",
+      ".indexOn": ["t", "score"],
+      "$mid": {
+        ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid",
+        ".validate": "newData.hasChildren(['uid', 'name', 't', 'lat', 'lng']) && newData.child('name').val() === root.child('users/' + newData.child('uid').val() + '/name').val()",
+        "text": { ".validate": "newData.isString() && newData.val().length <= 280" },
+        "t": { ".validate": "(!data.exists() && newData.val() === now) || newData.val() === data.val()" },
+        "up": { ".write": "auth != null && data.exists() && newData.val() === data.val() + 1 && root.child('votes/' + $mid + '/' + auth.uid).val() === 'up'" },
+        "lol": { ".write": "auth != null && data.exists() && newData.val() === data.val() + 1 && root.child('votes/' + $mid + '/' + auth.uid).val() === 'lol'" },
+        "score": { ".write": "auth != null && data.exists() && newData.val() === data.val() + 1 && root.child('votes/' + $mid + '/' + auth.uid).exists()" }
+      }
+    },
+    "audio": {
+      "$mid": {
+        ".read": "auth != null",
+        ".write": "auth != null && !data.exists()",
+        ".validate": "newData.isString() && newData.val().beginsWith('data:audio/') && newData.val().length < 400000"
+      }
+    },
+    "votes": {
+      "$mid": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists()",
+          ".validate": "newData.val() === 'up' || newData.val() === 'lol'"
+        }
+      }
+    },
+    "dms": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        ".indexOn": ["t"],
+        "$mid": {
+          ".write": "auth != null && !data.exists() && newData.child('from').val() === auth.uid",
+          ".validate": "newData.hasChildren(['from', 'name', 't']) && newData.child('text').isString() && newData.child('text').val().length <= 280 && newData.child('name').val() === root.child('users/' + auth.uid + '/name').val()"
+        }
+      }
+    },
+    "honks": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$id": {
+          ".write": "auth != null && ((!data.exists() && newData.child('from').val() === auth.uid) || (auth.uid === $to && !newData.exists()))"
+        }
+      }
+    }
+  }
+}

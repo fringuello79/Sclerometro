@@ -6,36 +6,35 @@ La mappa giocosa delle auto arrabbiate. Ogni automobilista collegato è un'autom
 
 ☕ Ti piace? [Offrimi un caffè con PayPal](https://www.paypal.com/donate/?business=alessandrof79%40virgilio.it&currency_code=EUR&amount=2&item_name=Un+caff%C3%A8+per+lo+Sclerometro&no_recurring=1)
 
+## Cosa c'è
+
+- **Garage:** 6 modelli e qualsiasi colore.
+- **Pseudonimo con password:** è un vero account, vale da qualsiasi telefono o computer e nessun altro può usarlo.
+- **Posizione dal GPS**, solo dopo il permesso. Senza permesso entri in una città italiana a caso.
+- **Messaggi scritti e vocali** (fino a 20 secondi) in una nuvoletta sopra l'auto. Tocca la nuvoletta per ascoltare il vocale. Su Chrome il vocale viene anche trascritto.
+- **Rabbia:** contano i decibel, le parolacce, le MAIUSCOLE e i punti esclamativi. L'auto trema, diventa rossa e fuma.
+- **Voti 👍 😂** su ogni sclero, e **🏆 Classifica** dei più votati con pseudonimo, data e città.
+- **🔥 Mappa dell'ira:** le zone e le ore più arrabbiate degli ultimi 7 giorni.
+- **👑 Sclerato del giorno:** chi ha sclerato di più oggi, con la corona sull'auto.
+- **📯 Clacson:** tocca un'auto entro 3 km e suonale.
+- **★ Preferiti:** salvati nel tuo account. Vedi chi è online, a che distanza e quanto è arrabbiato.
+- **Messaggi privati:** tocca un'automobilina e scrivi. Li leggete solo voi due.
+- **Auto di prova:** spente di serie, si accendono da 💬 → "Prova".
+
 ## Metterlo online con GitHub Pages
 
 1. Su GitHub crea un repository nuovo, per esempio `sclerometro`, **pubblico**.
-2. Nella pagina del repository: **Add file → Upload files**, trascina `index.html`, `README.md` e `anteprima.png`, poi **Commit changes**.
-3. Vai in **Settings → Pages**. In "Build and deployment" scegli **Deploy from a branch**, branch **main**, cartella **/ (root)**, poi **Save**.
-4. Dopo un minuto o due il sito è su `https://TUO-NOME.github.io/sclerometro/`.
+2. Nella pagina del repository: **Add file → Upload files**, trascina tutti i file di questa cartella, poi **Commit changes**.
+3. Vai in **Settings → Pages**: in "Build and deployment" scegli **Deploy from a branch**, branch **main**, cartella **/ (root)**, poi **Save**.
+4. Dopo un paio di minuti il sito è su `https://TUO-NOME.github.io/sclerometro/`.
 
-Il GPS e il microfono funzionano perché GitHub Pages usa HTTPS. La prima volta il browser chiede il permesso.
+## Il database (Firebase)
 
-## Cosa c'è
+Progetto Firebase `sclerometro-c0052` (piano gratuito Spark), con Authentication (email/password) e Realtime Database in Belgio.
 
-- Garage: 6 modelli (citycar, berlina, SUV, sportiva, furgone, cabrio) e qualsiasi colore.
-- Pseudonimo con password: chi arriva dopo non può usare lo stesso nome dalla pagina.
-- Posizione dal GPS, solo dopo il permesso. Senza permesso entri in una città italiana a caso.
-- Messaggi scritti e vocali (fino a 20 secondi) in una nuvoletta sopra l'auto. Tocca la nuvoletta per ascoltare il vocale. Su Chrome il vocale viene anche trascritto.
-- Rabbia: decibel del vocale, parolacce, MAIUSCOLE e punti esclamativi. L'auto trema, diventa rossa e fuma, poi si calma in circa un minuto.
-- Preferiti (★): vedi chi è online, a che distanza e quanto è arrabbiato.
-- Messaggi privati: tocca un'automobilina e scrivi.
-- Auto di prova intorno a te, per vederlo pieno anche da solo ("Prova: no" le spegne).
-- Mappa "gioco" (OpenStreetMap con tile OpenFreeMap) o "classica" (CARTO).
+- `firebase-config.js`: i dati di collegamento. Non sono segreti.
+- `database.rules.json`: le regole di sicurezza, già pubblicate nella console (Realtime Database → Rules). Se le cambi qui, incollale di nuovo lì.
+- Lo pseudonimo diventa l'account `pseudonimo@sclerometro.app` su Firebase: lettere senza accenti, numeri, `-` e `_`, da 3 a 20 caratteri.
+- Se il sito sta su un dominio diverso da `fringuello79.github.io`, aggiungilo in Authentication → Settings → Authorized domains.
 
-## Come si parlano le auto (e i limiti)
-
-GitHub Pages ospita solo pagine, non un server. Per questo le auto si scambiano posizioni e messaggi attraverso un **broker MQTT pubblico e gratuito** (`broker.hivemq.com`), senza account.
-
-Va bene per provarlo con amici, ma sappi che:
-- il broker è pubblico: chi conosce il sistema può leggere posizioni e messaggi, **anche quelli privati**;
-- la protezione dello pseudonimo vale dentro la pagina, ma un esperto potrebbe aggirarla;
-- i preferiti restano salvati solo nel browser che usi;
-- chi entra vede i messaggi da quel momento in poi, non quelli vecchi;
-- il broker gratuito può avere limiti o pause, senza garanzie.
-
-Per un lancio vero serve un servizio con account (ad esempio un broker MQTT privato o Firebase). Si può usare un altro broker aprendo `index.html?broker=wss://indirizzo:porta/mqtt`.
+Il piano gratuito regge 100 persone collegate insieme e 1 GB di dati. I vocali sono salvati nel database e vengono scaricati solo quando qualcuno li ascolta.
