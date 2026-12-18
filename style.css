@@ -257,3 +257,37 @@ body:has(#drive:not([hidden])) #recenter,body:has(#meter.on) #recenter{bottom:ca
 #kicked .card{background:var(--paper);border:3px solid var(--ink);border-radius:20px;box-shadow:0 6px 0 var(--ink);padding:18px;max-width:380px;display:grid;gap:8px;text-align:center}
 #kicked b{font-size:20px}
 #kicked button{background:var(--tomato);color:#fff}
+/* ---------- garage compatto: tutto dentro lo schermo ---------- */
+#garage{padding:10px;place-items:start center}
+#garage .card{width:min(520px,100%);padding:14px 16px;gap:9px;border-radius:22px;margin:auto 0}
+#garage h1{font-size:clamp(22px,5.6vw,30px);white-space:nowrap;line-height:1.1}
+#gsub{font-size:14px;margin-top:-4px}
+#garage .label{font-size:13px;margin-bottom:4px}
+.stage{grid-template-columns:78px minmax(0,1fr);gap:10px}
+.road{height:116px;border-radius:14px}
+.road svg{width:44px;height:78px}
+.models{gap:5px}
+.models button{padding:3px 2px;font-size:12px;border-radius:11px;border-width:2px;line-height:1.2}
+.models button svg{width:14px;height:25px}
+.row2{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:10px;align-items:start}
+.sexes{gap:6px}
+.sexes button{min-height:36px;font-size:14px;border-radius:11px;border-width:2px;box-shadow:0 3px 0 var(--ink);padding:0 6px;gap:5px}
+.sexes button span{font-size:18px}
+.swatches{gap:5px}
+.swatches button{width:26px;height:26px;min-height:26px;border-width:2px}
+.swatches button[aria-pressed=true]{box-shadow:0 0 0 2px var(--sun),0 0 0 4px var(--ink)}
+.swatches label{font-size:12px;gap:4px}
+.swatches input[type=color]{width:30px;height:26px;border-width:2px;border-radius:8px}
+#google{min-height:42px;border-radius:12px;font-size:15px;box-shadow:0 3px 0 var(--ink)}
+.or{margin:6px 0}
+.login input{min-height:40px;border-radius:12px}
+#garage .fine{font-size:12px;line-height:1.35}
+.err:empty,.nstate:empty{display:none}
+.actions button{min-height:44px;flex-basis:180px}
+@media(max-width:560px){
+  .row2{grid-template-columns:minmax(0,1fr)}
+  .login{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #gsub{display:none}
+  .actions button{flex-basis:120px;font-size:15px;padding:0 8px}
+}
+@media(max-height:760px){#gsub{display:none}}

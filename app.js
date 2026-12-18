@@ -745,7 +745,7 @@ $('swatches').onclick = e => { const b = e.target.closest('[data-c]'); if (b) { 
 $('name').value = ME.name || '';
 $('go').onclick = () => start(true);
 $('nogeo').onclick = () => start(false);
-$('garageBtn').onclick = () => { $('garage').classList.remove('hide'); $('go').textContent = myPos ? 'Torna in strada' : 'Trova la mia posizione e parti'; };
+$('garageBtn').onclick = () => { $('garage').classList.remove('hide'); $('go').textContent = myPos ? 'Torna in strada' : 'Parti da dove sei'; };
 $('feedBtn').onclick = () => $('feed').classList.toggle('hide');
 if (innerWidth < 700) $('feed').classList.add('hide');
 renderGarage();
