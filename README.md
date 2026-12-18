@@ -28,6 +28,16 @@ La mappa giocosa delle auto arrabbiate. Ogni automobilista collegato è un'autom
 - **🎙️ Mani libere:** quando guidi la tastiera si blocca; con le mani libere basta urlare e il vocale parte da solo.
 - **Auto di prova:** spente di serie, si accendono da 💬 → "Prova".
 
+## Tutele legali e moderazione
+- **Regole d'uso, Privacy e Contatti** (file `regole.js`): si accettano all'ingresso con la casella "Ho 18 anni o più… rispondo io di ciò che scrivo e dico". L'accettazione viene salvata sul database con data e ora. Se cambi le regole, alza `SCLERO_TERMS_V` e tutti dovranno riaccettarle.
+- **Dati del gestore** (file `gestore.js`): nome del titolare ed email per segnalazioni e privacy. **Metti il tuo nome e cognome completi.**
+- **Sfogo giocoso**: lo Sclerometro serve a sfogare ridendo le frustrazioni del traffico; gli insulti sono un gioco e chi se la prende non deve entrare. Nessun filtro sul testo e nessuna moderazione preventiva: ognuno risponde da solo di quello che dice.
+- **🚩 Segnala** su ogni messaggio e su ogni auto. Con 3 segnalazioni un messaggio si nasconde a tutti, in attesa di verifica.
+- **🚫 Blocca**: non vedi più quell'utente e lui non può più scriverti né suonarti il clacson. Lo blocca anche il database.
+- **🛡️ Moderazione**: compare solo all'account `fringuello`. Non serve usarla: le segnalazioni fanno sparire da sole i contenuti. Resta lì se un giorno ti arriva un ordine dell'autorità o una segnalazione via email: da lì cancelli, sospendi (ban) e riattivi. Un utente sospeso vede il motivo e come contestare. Il database gli impedisce di scrivere.
+- **Privacy**: posizione arrotondata a circa 10 m. Messaggi, vocali e messaggi privati si cancellano da soli dopo 30 giorni. Dal profilo 👤 si cancella l'account con tutti i dati.
+- Questi testi sono un modello generale: prima del lancio falli rivedere da un avvocato.
+
 ## Metterlo online con GitHub Pages
 
 1. Su GitHub crea un repository nuovo, per esempio `sclerometro`, **pubblico**.

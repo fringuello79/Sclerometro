@@ -338,15 +338,18 @@ function renderFeed(){
     ${carSVG(m.model, m.color, m.rage)}
     <div><div class="who"><span>${esc(m.name)}${m.bot ? ' · prova' : ''}</span><span>${ago(m.t)}</span></div>
     <div class="txt">${esc(m.text || 'Messaggio vocale')}</div>
-    <div class="meta">${m.to ? '' : `<span class="votes" data-mid="${esc(m.mid)}">${voteHtml(m)}</span><button type="button" class="tag share" aria-label="Condividi">📤</button>`}${m.city ? `<span class="tag">📍 ${esc(m.city)}</span>` : ''}${m.to ? `<span class="tag priv">🔒 ${m.id === ME.id ? 'a ' + esc(m.toName) : 'privato per te'}</span>` : ''}${m.audio ? '<span class="tag">▶ ascolta</span>' : ''}${m.db ? `<span class="tag">${m.db} dB</span>` : ''}<span class="tag ${m.rage > .55 ? 'hot' : ''}">${rageWord(m.rage, m.sex)}</span></div></div></div>`).join('');
+    <div class="meta">${m.to ? '' : `<span class="votes" data-mid="${esc(m.mid)}">${voteHtml(m)}</span><button type="button" class="tag share" aria-label="Condividi">📤</button>`}${m.bot || m.hidden && !isAdmin ? '' : m.id === ME.id ? (m.to ? '' : '<button type="button" class="tag mine-del" aria-label="Cancella il mio messaggio">🗑</button>') : `<button type="button" class="tag flag" aria-label="Segnala">🚩</button>${isAdmin && !m.to ? '<button type="button" class="tag adm-del" aria-label="Cancella come moderatore">🛡️🗑</button>' : ''}`}${m.city ? `<span class="tag">📍 ${esc(m.city)}</span>` : ''}${m.to ? `<span class="tag priv">🔒 ${m.id === ME.id ? 'a ' + esc(m.toName) : 'privato per te'}</span>` : ''}${m.audio ? '<span class="tag">▶ ascolta</span>' : ''}${m.db ? `<span class="tag">${m.db} dB</span>` : ''}<span class="tag ${m.rage > .55 ? 'hot' : ''}">${rageWord(m.rage, m.sex)}</span></div></div></div>`).join('');
 }
 $('list').addEventListener('click', e => {
   const it = e.target.closest('.item'); if (!it) return;
   const m = feed[+it.dataset.i]; if (!m) return;
   const vb = e.target.closest('.vote'); if (vb) { vote(m, vb.dataset.k); return; }
-  if (e.target.closest('.share')) { shareSclero(m); return; }
+  if (e.target.closest('.share')) { if (!m.hidden) shareSclero(m); return; }
+  if (e.target.closest('.flag')) { openReport({kind: m.to ? 'dm' : 'msg', key: m.mid, author: m.id, name: m.name, text: m.text, audio: !!m.audio}); return; }
+  if (e.target.closest('.mine-del')) { modDelete(m.mid).then(() => toast('Messaggio cancellato')).catch(() => toast('Non riesco a cancellarlo')); return; }
+  if (e.target.closest('.adm-del')) { modDelete(m.mid).then(() => toast('🛡️ Rimosso')).catch(e => toast('Errore: ' + (e.code || e))); return; }
   lookAt([m.lat, m.lng], Math.max(map.getZoom(), 16), {duration: 1.2});
-  if (m.audio) play(m);
+  if (m.audio && !m.hidden) play(m);
 });
 $('list').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.closest('.item')?.click(); });
 setInterval(renderFeed, 30000);
@@ -363,6 +366,11 @@ function receiveMsg(m, opts = {}){
   if (m.id === ME.id && m.rage > .6) navigator.vibrate?.([80, 40, 120 * m.rage]);
 }
 
+function dropMsg(mid){
+  const m = msgsById.get(mid); msgsById.delete(mid); todayMsgs.delete(mid);
+  const i = feed.findIndex(x => x.mid === mid); if (i >= 0) { feed.splice(i, 1); renderFeed(); }
+  if (m) { const c = cars.get(m.id); if (c?.msg?.mid === mid) { c.marker?.getElement()?.querySelector('.bubble-slot')?.replaceChildren(); c.msg = null; } }
+}
 /* ---------- rete: Firebase (Authentication + Realtime Database) ---------- */
 // La configurazione sta in firebase-config.js. Senza configurazione la pagina va in modalità prova, solo sul tuo schermo.
 const CFG = window.FIREBASE_CONFIG;
@@ -379,8 +387,9 @@ function cleanCar(d){
 }
 function cleanMsg(m){
   const c = cleanCar(m); if (!c) return null;
-  return {...c, mid: str(m.mid, 64), text: str(m.text, 280), audio: m.audio === true ? true : null, db: num(m.db, 0, 120), rage: num(m.rage, 0, 1),
-    t: num(m.t, 0, 9e15, Date.now()), up: num(m.up, 0, 1e9), lol: num(m.lol, 0, 1e9), score: num(m.score, 0, 1e9)};
+  return sanitizeIn({...c, mid: str(m.mid, 64), text: str(m.text, 280), audio: m.audio === true ? true : null, db: num(m.db, 0, 120), rage: num(m.rage, 0, 1),
+    t: num(m.t, 0, 9e15, Date.now()), up: num(m.up, 0, 1e9), lol: num(m.lol, 0, 1e9), score: num(m.score, 0, 1e9),
+    nfl: num(m.nfl, 0, 1e6), from: str(m.from || '', 128)});
 }
 let db = null, auth = null, TS = null, loginAt = 0;
 let serverReady = new Promise(ok => { window.__ready = ok; });
@@ -388,7 +397,7 @@ function connect(){
   if (!CFG || !window.firebase) { offline(); window.__ready(false); return; }
   firebase.initializeApp(CFG);
   auth = firebase.auth(); db = firebase.database(); TS = firebase.database.ServerValue.TIMESTAMP;
-  if (QS.has('emu')) { auth.useEmulator('http://localhost:9099', {disableWarnings: true}); db.useEmulator('localhost', 9000); window.__auth = auth; }
+  if (QS.has('emu')) { auth.useEmulator('http://localhost:9099', {disableWarnings: true}); db.useEmulator('localhost', 9000); window.__auth = auth; window.__db = db; }
   online = true;
   let first = true;
   auth.onAuthStateChanged(async u => {
@@ -444,26 +453,29 @@ async function signedIn(u){
   else if (!ME.sex && prof.sex) { ME.sex = prof.sex; renderGarage(); }
   favs = [...new Set([...Object.values(prof.favs || {}), ...favs])];
   PROF = prof;
-  store.set('aa.me', ME); saveFavs(); showWho(); listen(); afterLogin();
+  if (prof.blocks) { blocks = {...prof.blocks, ...blocks}; store.set('scl.blocks', blocks); }
+  store.set('aa.me', ME); saveFavs(); showWho(); watchBan(); saveTerms(); checkAdmin(); listen(); afterLogin(); janitor();
 }
 let listening = false;
 function listen(){
   if (listening) return; listening = true;
   const fresh = t => Date.now() - (t || 0) < 3 * 60000;
-  const onCar = s => { if (s.key === ME.id) return; const v = s.val() || {}; if (!fresh(v.t)) return; const c = cleanCar({...v, id: s.key}); if (c) upsertCar(c).seen = Date.now(); };
+  const onCar = s => { if (s.key === ME.id || isBlocked(s.key)) return; const v = s.val() || {}; if (!fresh(v.t)) return; const c = cleanCar({...v, id: s.key}); if (c) upsertCar(c).seen = Date.now(); };
   const cr = db.ref('cars');
   cr.on('child_added', onCar); cr.on('child_changed', onCar);
   cr.on('child_removed', s => s.key !== ME.id && removeCar(s.key));
   const mr = db.ref('msgs').orderByChild('t').limitToLast(40);
-  mr.on('child_added', s => { const m = cleanMsg({...s.val(), id: s.val().uid, mid: s.key}); if (m) receiveMsg(m); });
-  mr.on('child_changed', s => { const m = msgsById.get(s.key); if (!m) return; const v = s.val(); m.up = num(v.up, 0, 1e9); m.lol = num(v.lol, 0, 1e9); m.score = num(v.score, 0, 1e9); refreshVotes(m); });
+  mr.on('child_added', s => { const m = cleanMsg({...s.val(), id: s.val().uid, mid: s.key}); if (m && !isBlocked(m.id)) receiveMsg(m); });
+  mr.on('child_removed', s => dropMsg(s.key));
+  mr.on('child_changed', s => { const m = msgsById.get(s.key); if (!m) return; const v = s.val(); m.up = num(v.up, 0, 1e9); m.lol = num(v.lol, 0, 1e9); m.score = num(v.score, 0, 1e9); refreshVotes(m);
+    const n = num(v.nfl, 0, 1e6); if (n !== m.flags) { m.nfl = n; const was = m.hidden; sanitizeIn(m); if (m.hidden !== was) { renderFeed(); const c = cars.get(m.id); if (c?.msg?.mid === m.mid) showBubble(c, m); } } });
   db.ref('dms/' + ME.id).orderByChild('t').limitToLast(30).on('child_added', s => {
-    const v = s.val(); const m = cleanMsg({...v, id: v.from, mid: s.key}); if (!m) return;
+    const v = s.val(); const m = cleanMsg({...v, id: v.from, mid: s.key}); if (!m || isBlocked(m.id)) { if (m) s.ref.remove(); return; }
     m.to = ME.id; m.toName = ME.name; receiveMsg(m);
   });
   db.ref('honks/' + ME.id).on('child_added', s => {
     const v = s.val() || {}; s.ref.remove();
-    if (Date.now() - (v.t || 0) > 60000) return;
+    if (Date.now() - (v.t || 0) > 60000 || isBlocked(v.from)) return;
     gotHonk(str(v.from, 64), str(v.name, 20));
   });
   // presenza: quando chiudi la pagina la tua auto sparisce da sola
@@ -475,7 +487,7 @@ function sendCar(force){
   if (!force && Date.now() - lastSent < 1500) return;
   lastSent = Date.now();
   const me = cars.get(ME.id);
-  db.ref('cars/' + ME.id).set({name: ME.name, model: ME.model, color: ME.color, lat: +myPos[0].toFixed(5), lng: +myPos[1].toFixed(5),
+  db.ref('cars/' + ME.id).set({name: ME.name, model: ME.model, color: ME.color, lat: +myPos[0].toFixed(4), lng: +myPos[1].toFixed(4),
     heading: Math.round(me?.data.heading || 0), rage: me ? +rageNow(me).toFixed(2) : 0, city: ME.city || '', lvl: ME.lvl || 1, sex: ME.sex || 'm', t: TS}).catch(() => {});
 }
 setInterval(() => sendCar(true), 30000);
@@ -511,7 +523,9 @@ function setMyPos(lat, lng, heading){
 }
 const RANDOM_SPOTS = [[45.4642,9.1900],[41.9028,12.4964],[40.8518,14.2681],[45.0703,7.6869],[43.7696,11.2558],[44.4949,11.3426],[38.1157,13.3615],[45.4384,10.9916],[41.1171,16.8719],[45.4064,11.8768]];
 async function start(useGeo){
+  if (needTerms()) return;
   if (!(await ensureLogin())) return;
+  await saveTerms();
   $('garage').classList.add('hide');
   store.set('aa.me', ME);
   const fallback = () => {
@@ -578,10 +592,11 @@ $('composer').addEventListener('submit', async e => {
   await sendMsg({text, rage: textRage(text), db: 0});
 });
 async function sendMsg({text, audioBlob, rage, db: dB, to}){
+  if (banned) { toast('Account sospeso'); return false; }
   const target = to ? cars.get(to) : null;
   let audio = audioBlob ? await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(audioBlob); }) : null;
   if (audio && audio.length > 380000) { toast('Vocale troppo lungo: mando solo il testo'); audio = null; }
-  const base = {name: ME.name, model: ME.model, color: ME.color, lat: +myPos[0].toFixed(5), lng: +myPos[1].toFixed(5),
+  const base = {name: ME.name, model: ME.model, color: ME.color, lat: +myPos[0].toFixed(4), lng: +myPos[1].toFixed(4),
     text, rage: +rage.toFixed(2), db: dB, city: ME.city || '', sex: ME.sex || 'm'};
   if (online && logged && !target?.bot) {
     try {
@@ -770,7 +785,8 @@ async function checkName(){
   try {
     const owner = (await db.ref('names/' + lc(n)).once('value')).val();
     if (n !== $('name').value.trim()) return;
-    if (!owner) { el.textContent = '✓ libero'; el.className = 'nstate ok'; }
+    if (badName(n) && lc(n) !== ADMIN_NAME) { el.textContent = '✗ pseudonimo non ammesso'; el.className = 'nstate no'; }
+    else if (!owner) { el.textContent = '✓ libero'; el.className = 'nstate ok'; }
     else if (pendingUser) { el.textContent = '✗ già preso'; el.className = 'nstate no'; }
     else { el.textContent = 'già registrato: se è tuo, metti la tua password'; el.className = 'nstate warn'; }
   } catch { el.textContent = ''; }
@@ -798,6 +814,7 @@ async function ensureLogin(){
   const name = $('name').value.trim(), pw = $('pw').value;
   if (!ME.sex) { $('err').textContent = 'Scegli maschio o femmina.'; return false; }
   if (!NAME_OK.test(name)) { $('err').textContent = 'Lo pseudonimo va da 3 a 20 caratteri: lettere senza accenti, numeri, trattino o _.'; return false; }
+  if (badName(name) && lc(name) !== ADMIN_NAME) { $('err').textContent = 'Questo pseudonimo non è ammesso: scegline un altro.'; return false; }
   $('go').disabled = $('nogeo').disabled = true; $('err').textContent = 'Controllo lo pseudonimo…';
   try {
     const ok = await serverReady;
@@ -879,18 +896,23 @@ function openCarPopup(c){
     ${mine ? '<small>Questa sei tu. Scrivi in basso per farti sentire da tutti.</small>' : `
     <div class="pop-row"><button type="button" class="star ${isFav(d.name) ? 'on' : ''}">${isFav(d.name) ? '★ Nei preferiti' : '☆ Preferito'}</button>
     <button type="button" class="honk">📯 Clacson</button></div>
+    ${c.bot ? '' : '<div class="pop-row small"><button type="button" class="rep">🚩 Segnala</button><button type="button" class="blk">🚫 Blocca</button></div>'}
     <form><input maxlength="280" placeholder="Messaggio privato…" aria-label="Messaggio privato"><button>Invia</button></form>`}`;
   box.querySelector('b').textContent = d.name;
   if (!mine) {
     const star = box.querySelector('.star');
     star.onclick = () => { toggleFav(d.name); const f = isFav(d.name); star.classList.toggle('on', f); star.textContent = f ? '★ Nei preferiti' : '☆ Preferito'; };
     box.querySelector('.honk').onclick = () => honk(c);
+    if (!c.bot) {
+      box.querySelector('.rep').onclick = () => { c.marker.closePopup(); openReport({kind: 'user', author: d.id, name: d.name}); };
+      box.querySelector('.blk').onclick = () => { c.marker.closePopup(); blockUser(d.id, d.name); };
+    }
     box.querySelector('form').onsubmit = async e => {
       e.preventDefault();
       const inp = box.querySelector('input'), text = inp.value.trim(); if (!text) return;
       if (!myPos) { toast('Prima mettiti in strada'); return; }
-      inp.value = ''; await sendMsg({text, rage: textRage(text), db: 0, to: d.id});
-      toast('🔒 Inviato a ' + d.name); c.marker.closePopup();
+      if ((await sendMsg({text, rage: textRage(text), db: 0, to: d.id})) === false) return;
+      inp.value = ''; toast('🔒 Inviato a ' + d.name); c.marker.closePopup();
     };
   }
   c.marker.unbindPopup().bindPopup(box, {offset: [0, -24], maxWidth: 280}).openPopup();
@@ -970,13 +992,13 @@ function openBoard(mode){
   if (boardMode === mode) { closeBoard(); return; }
   boardMode = mode; $('favs').classList.add('hide'); $('board').classList.remove('hide');
   $('topBtn').setAttribute('aria-pressed', mode === 'top'); $('iraBtn').setAttribute('aria-pressed', mode === 'ira');
-  $('meBtn').setAttribute('aria-pressed', mode === 'me');
-  $('boardTitle').textContent = mode === 'top' ? '🏆 Classifiche' : mode === 'me' ? '👤 Il tuo profilo' : '🔥 Mappa dell’ira, ultimi 7 giorni';
+  $('meBtn').setAttribute('aria-pressed', mode === 'me'); $('modBtn').setAttribute('aria-pressed', mode === 'mod');
+  $('boardTitle').textContent = mode === 'top' ? '🏆 I più votati' : mode === 'me' ? '👤 Il tuo profilo' : mode === 'mod' ? '🛡️ Moderazione' : '🔥 Mappa dell’ira, ultimi 7 giorni';
   $('boardBody').innerHTML = '<div class="empty">Carico…</div>';
   if (heat && mode !== 'ira') { map.removeLayer(heat); heat = null; }
-  mode === 'top' ? loadTop() : mode === 'me' ? loadMe() : loadIra();
+  mode === 'top' ? loadTop() : mode === 'me' ? loadMe() : mode === 'mod' ? loadMod() : loadIra();
 }
-function closeBoard(){ boardMode = null; $('board').classList.add('hide'); if (heat) { map.removeLayer(heat); heat = null; } $('topBtn').setAttribute('aria-pressed', false); $('iraBtn').setAttribute('aria-pressed', false); $('meBtn').setAttribute('aria-pressed', false); }
+function closeBoard(){ boardMode = null; $('board').classList.add('hide'); if (heat) { map.removeLayer(heat); heat = null; } $('topBtn').setAttribute('aria-pressed', false); $('iraBtn').setAttribute('aria-pressed', false); $('meBtn').setAttribute('aria-pressed', false); $('modBtn').setAttribute('aria-pressed', false); }
 $('topBtn').onclick = () => openBoard('top');
 $('iraBtn').onclick = () => openBoard('ira');
 $('boardClose').onclick = closeBoard;
@@ -984,17 +1006,17 @@ const day = t => new Date(t).toLocaleDateString('it-IT', {day: 'numeric', month:
 let topList = [];
 let topTab = 'sclero';
 async function loadTop(){
-  const tabs = `<div class="tabs">${[['sclero', 'Sclero'], ['autisti', 'Autisti'], ['citta', 'Città']].map(([k, l]) => `<button type="button" data-tab="${k}" aria-pressed="${topTab === k}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs">${[['sclero', 'Sclero più votati'], ['autisti', 'Autisti'], ['citta', 'Città']].map(([k, l]) => `<button type="button" data-tab="${k}" aria-pressed="${topTab === k}">${l}</button>`).join('')}</div>`;
   if (topTab !== 'sclero') return loadWeekBoard(tabs);
   let list = [];
   if (online && logged) {
     try {
       const snap = await db.ref('msgs').orderByChild('score').limitToLast(30).once('value');
-      snap.forEach(s => { const m = cleanMsg({...s.val(), id: s.val().uid, mid: s.key}); if (m && m.score > 0) list.push(msgsById.get(m.mid) || m); });
+      snap.forEach(s => { const m = cleanMsg({...s.val(), id: s.val().uid, mid: s.key}); if (m && m.score > 0 && !m.hidden && !isBlocked(m.id)) list.push(msgsById.get(m.mid) || m); });
     } catch { $('boardBody').innerHTML = '<div class="empty">Classifica non disponibile</div>'; return; }
   } else list = feed.filter(m => !m.to && m.score > 0);
   topList = list.sort((a, b) => b.score - a.score || b.t - a.t).slice(0, 30);
-  if (!topList.length) { $('boardBody').innerHTML = tabs + '<div class="empty">Ancora nessun voto. Premi 👍 o 😂 sulle nuvolette degli altri.</div>'; return; }
+  if (!topList.length) { $('boardBody').innerHTML = tabs + '<div class="empty">Ancora nessun voto. Premi 👍 o 😂 sulle nuvolette degli altri. Restano qui gli ultimi 30 giorni.</div>'; return; }
   $('boardBody').innerHTML = tabs + topList.map((m, i) => `<div class="rank" data-i="${i}">
     <span class="pos">${['🥇', '🥈', '🥉'][i] || i + 1}</span>
     <div><div class="txt">${esc(m.text || 'Messaggio vocale')}</div>
@@ -1002,6 +1024,11 @@ async function loadTop(){
     <div class="meta"><span class="votes" data-mid="${esc(m.mid)}">${voteHtml(m)}</span>${m.audio ? '<button type="button" class="tag play">▶ ascolta</button>' : ''}<button type="button" class="tag share" aria-label="Condividi">📤</button></div></div></div>`).join('');
 }
 $('boardBody').addEventListener('click', e => {
+  const ma = e.target.closest('.modrow [data-a]'); if (ma) { const r = modRows[+ma.closest('.modrow').dataset.i]; if (r) modAct(r, ma.dataset.a); return; }
+  const ub = e.target.closest('[data-unban]'); if (ub) { db.ref('bans/' + ub.dataset.unban).remove().then(() => { toast('Account riattivato'); loadMod(); }); return; }
+  const unb = e.target.closest('[data-unblock]'); if (unb) { unblockUser(unb.dataset.unblock); loadMe(); return; }
+  if (e.target.closest('#delAcc')) { deleteAccount(e.target.closest('#delAcc')); return; }
+  if (e.target.closest('#legalBtn')) { openLegal('regole'); return; }
   const tb = e.target.closest('[data-tab]'); if (tb) { topTab = tb.dataset.tab; loadTop(); return; }
   const r = e.target.closest('.rank'); if (!r || !r.dataset.i) return;
   const m = topList[+r.dataset.i]; if (!m) return;
@@ -1269,7 +1296,12 @@ async function loadMe(){
     <h3>Badge</h3><div class="badges">${BADGES.map(([e, n, t, f]) => `<div class="badge ${f(st) ? 'on' : ''}" title="${t}"><span>${e}</span>${n}<small>${t}</small></div>`).join('')}</div>
     <h3>Impostazioni</h3>
     <button type="button" class="opt" id="notifBtn">🔔 Notifiche: ${window.Notification?.permission === 'granted' ? 'attive' : 'attivale'}</button>
-    <button type="button" class="opt" id="hfBtn">🎙 Mani libere: ${handsFree ? 'attive' : 'spente'}</button>`;
+    <button type="button" class="opt" id="hfBtn">🎙 Mani libere: ${handsFree ? 'attive' : 'spente'}</button>
+    <h3>Utenti bloccati</h3>${Object.keys(blocks).length ? Object.entries(blocks).map(([u, n]) => `<div class="blk-row"><span>🚫 ${esc(n)}</span><button type="button" data-unblock="${esc(u)}">Sblocca</button></div>`).join('') : '<p class="fine">Nessuno. Tocca un’auto e poi 🚫 Blocca per non vederla più.</p>'}
+    <h3>Regole e privacy</h3>
+    <button type="button" class="opt" id="legalBtn">⚖️ Regole d’uso, privacy e contatti</button>
+    <button type="button" class="opt danger" id="delAcc">🗑 Cancella il mio account</button>
+    <p class="fine">Cancella pseudonimo, messaggi, vocali e dati. Non si può annullare.</p>`;
   $('boardBody').querySelector('.me-hd b').textContent = ME.name;
   $('invBtn').onclick = invite;
   $('notifBtn').onclick = async () => { if (!window.Notification) { toast('Questo browser non ha notifiche'); return; } await Notification.requestPermission(); loadMe(); };
@@ -1339,6 +1371,208 @@ function setDriving(on){
 }
 $('driveHf').onclick = () => { if (!handsFree) toggleHandsFree(); $('drive').hidden = true; };
 $('drivePass').onclick = () => { passenger = true; store.set('scl.passenger', true); setDriving(false); driving = true; toast('Ok passeggero, scrivi pure'); };
+
+
+/* ================= TUTELE: regole, filtro, segnalazioni, blocchi, moderazione, privacy ================= */
+const TERMS_V = window.SCLERO_TERMS_V || 1, TESTI = window.SCLERO_TESTI || {}, GEST = window.SCLERO_GESTORE || {};
+const ADMIN_NAME = 'fringuello';           // chi possiede questo pseudonimo modera lo Sclerometro
+const KEEP_MS = 30 * 864e5;                // messaggi, vocali e voti si cancellano dopo 30 giorni
+const HIDE_AT = 3;                         // con 3 segnalazioni un messaggio si nasconde da solo
+var isAdmin = false, banned = null, banWatched = false;
+
+/* ---------- nessun filtro sul testo: ognuno risponde di quello che scrive ---------- */
+const fold = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+// pseudonimo: niente nomi che sembrano del gestore
+function badName(n){ return /(?:admin|moderat|gestore|staff|sclerometro)/.test(fold(n)); }
+// messaggi in arrivo (anche da app modificate): copro e nascondo
+function sanitizeIn(m){
+  if (!m) return m;
+  const fl = m.nfl || 0;
+  if (fl >= HIDE_AT && !isAdmin) { m.text = '🚩 Nascosto: segnalato da più utenti, in verifica'; m.audio = null; m.hidden = true; }
+  m.flags = fl;
+  return m;
+}
+
+/* ---------- regole d'uso e privacy ---------- */
+const termsOk = () => store.get('scl.terms', 0) >= TERMS_V;
+$('terms').checked = termsOk();
+if (termsOk()) $('termsBox').classList.add('ok');
+$('terms').onchange = e => { store.set('scl.terms', e.target.checked ? TERMS_V : 0); $('termsBox').classList.toggle('ok', e.target.checked); if (e.target.checked) $('err').textContent = ''; };
+function needTerms(){
+  if (termsOk()) return false;
+  $('err').textContent = 'Per entrare spunta la casella: hai 18 anni e accetti le regole.';
+  $('termsBox').classList.add('shake'); setTimeout(() => $('termsBox').classList.remove('shake'), 600);
+  return true;
+}
+async function saveTerms(){
+  if (!online || !logged || !termsOk()) return;
+  if ((PROF.terms?.v || 0) >= TERMS_V) return;
+  try { await db.ref(`users/${ME.id}/terms`).set({v: TERMS_V, t: TS}); PROF.terms = {v: TERMS_V}; } catch {}
+}
+function openLegal(tab = 'regole'){
+  $('legal').hidden = false;
+  $('legalTabs').querySelectorAll('[data-l]').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === tab));
+  $('legalBody').innerHTML = TESTI[tab] || '';
+  $('legalBody').scrollTop = 0;
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-legal]'); if (a) { e.preventDefault(); openLegal(a.dataset.legal); return; }
+  const t = e.target.closest('#legalTabs [data-l]'); if (t) { openLegal(t.dataset.l); return; }
+  const c = e.target.closest('[data-close]'); if (c) { $(c.dataset.close).hidden = true; return; }
+  if (e.target.classList?.contains('modal')) e.target.hidden = true;
+});
+if (/^#(regole|privacy|contatti)$/.test(location.hash)) openLegal(location.hash.slice(1));
+
+/* ---------- blocca utente ---------- */
+var blocks = store.get('scl.blocks', {}); // uid -> pseudonimo
+const isBlocked = id => !!id && !!blocks[id];
+function saveBlocks(){ store.set('scl.blocks', blocks); if (online && logged) db.ref(`users/${ME.id}/blocks`).set(Object.keys(blocks).length ? blocks : null).catch(() => {}); }
+function blockUser(id, name){
+  if (!id || id === ME.id) return;
+  blocks[id] = str(name, 20) || 'utente'; saveBlocks();
+  removeCar(id);
+  for (let i = feed.length - 1; i >= 0; i--) if (feed[i].id === id) feed.splice(i, 1);
+  renderFeed(); toast(`🚫 ${name} bloccato: non lo vedrai più`);
+}
+function unblockUser(id){ const n = blocks[id]; delete blocks[id]; saveBlocks(); toast(`${n} sbloccato`); }
+
+/* ---------- segnala ---------- */
+let repTarget = null;
+function openReport(t){ // t = {kind:'msg'|'dm'|'user', key, author, name, text, audio}
+  if (!logged || !online) { toast('Entra con il tuo pseudonimo per segnalare'); return; }
+  if (t.author === ME.id) { toast('Questo è tuo: non puoi segnalarlo'); return; }
+  repTarget = t;
+  $('repTitle').textContent = t.kind === 'user' ? `🚩 Segnala ${t.name}` : '🚩 Segnala questo messaggio';
+  $('repWhat').textContent = t.kind === 'user' ? `Segnali l’utente ${t.name} (pseudonimo o comportamento).` : `${t.name}: “${String(t.text || (t.audio ? 'messaggio vocale' : '')).slice(0, 140)}”`;
+  $('repBlock').checked = t.kind !== 'msg';
+  $('report').hidden = false;
+}
+$('repReasons').onclick = async e => {
+  const b = e.target.closest('[data-r]'); if (!b || !repTarget) return;
+  const t = repTarget; repTarget = null; $('report').hidden = true;
+  const key = t.kind === 'user' ? 'u_' + t.author : (t.kind === 'dm' ? 'd_' : '') + t.key;
+  try {
+    const rep = {kind: t.kind, reason: b.dataset.r, author: str(t.author, 128), name: str(t.name, 20),
+      text: str(t.text, 280), audio: !!t.audio, mid: str(t.key || '', 64), by: ME.name, t: TS};
+    if (t.kind === 'msg') {
+      // segnalazione e contatore insieme: il contatore sale di uno per persona, e a quota 3 il messaggio si nasconde a tutti
+      let done = false;
+      for (let i = 0; i < 3 && !done; i++) {
+        const cur = (await db.ref(`msgs/${t.key}/nfl`).once('value')).val() || 0;
+        try { await db.ref().update({[`reports/${key}/${ME.id}`]: rep, [`msgs/${t.key}/nfl`]: cur + 1}); done = true; }
+        catch (err) { if (i === 2) throw err; }
+      }
+    } else await db.ref(`reports/${key}/${ME.id}`).set(rep);
+    if (t.kind === 'dm') db.ref(`dms/${ME.id}/${t.key}`).remove().catch(() => {});
+    toast('🚩 Segnalazione inviata. Grazie!');
+  } catch (err) { toast(/PERMISSION/.test(err?.code || err) ? 'Hai già segnalato questo contenuto' : 'Segnalazione non riuscita, riprova'); }
+  if ($('repBlock').checked) blockUser(t.author, t.name);
+};
+
+/* ---------- sospensioni (ban) ---------- */
+function watchBan(){
+  if (banWatched) return; banWatched = true;
+  db.ref('bans/' + ME.id).on('value', s => {
+    const v = s.val(); banned = v;
+    if (!v) { $('banned').hidden = true; return; }
+    logged = false;
+    try { db.ref('cars/' + ME.id).remove(); db.ref('cars/' + ME.id).onDisconnect().cancel(); } catch {}
+    removeCar(ME.id);
+    $('banWhy').textContent = `Il tuo account ${ME.name} è stato sospeso perché ha violato le regole d’uso` + (v.why ? `: ${str(v.why, 120)}.` : '.');
+    $('banHow').innerHTML = `Se pensi sia un errore puoi contestare la decisione scrivendo a <a href="mailto:${esc(GEST.email || '')}">${esc(GEST.email || 'il gestore')}</a>, indicando il tuo pseudonimo.`;
+    $('banned').hidden = false;
+  });
+}
+
+/* ---------- pulizia automatica (dati più vecchi di 30 giorni) ---------- */
+async function janitor(){
+  if (Date.now() - store.get('scl.jan', 0) < 3600000) return;
+  store.set('scl.jan', Date.now());
+  const old = Date.now() - KEEP_MS;
+  try {
+    const s = await db.ref('msgs').orderByChild('t').endAt(old).limitToFirst(60).once('value');
+    const ids = []; s.forEach(c => { ids.push(c.key); });
+    for (const id of ids) { try { await db.ref('msgs/' + id).remove(); await db.ref('audio/' + id).remove(); await db.ref('votes/' + id).remove(); } catch {} }
+    const d = await db.ref('dms/' + ME.id).orderByChild('t').endAt(old).limitToFirst(100).once('value');
+    const rm = []; d.forEach(c => { rm.push(c.ref.remove()); }); await Promise.allSettled(rm);
+    const cs = await db.ref('cars').orderByChild('t').endAt(Date.now() - 3600000).limitToFirst(50).once('value');
+    const rc = []; cs.forEach(c => { rc.push(c.ref.remove()); }); await Promise.allSettled(rc);
+  } catch (e) { console.warn('pulizia', e); }
+}
+
+/* ---------- cancella il mio account (diritto all'oblio) ---------- */
+let delArmed = 0;
+async function deleteAccount(btn){
+  if (Date.now() - delArmed > 5000) { delArmed = Date.now(); btn.textContent = '⚠️ Tocca di nuovo per cancellare tutto, per sempre'; return; }
+  btn.disabled = true; btn.textContent = 'Cancello…';
+  const uid = ME.id, name = ME.name;
+  try {
+    const s = await db.ref('msgs').orderByChild('uid').equalTo(uid).once('value');
+    const ids = []; s.forEach(c => { ids.push(c.key); });
+    for (const id of ids) { await db.ref('msgs/' + id).remove(); await db.ref('audio/' + id).remove().catch(() => {}); await db.ref('votes/' + id).remove().catch(() => {}); }
+    await db.ref('dms/' + uid).remove().catch(() => {});
+    await db.ref('honks/' + uid).remove().catch(() => {});
+    await db.ref('cars/' + uid).onDisconnect().cancel().catch(() => {});
+    await db.ref('cars/' + uid).remove().catch(() => {});
+    if (PROF.ref) await db.ref(`refs/${lc(PROF.ref)}/${uid}`).remove().catch(() => {});
+    if (sessRef) sessRef.off();
+    db.ref('bans/' + uid).off();
+    await db.ref('users/' + uid).remove();
+    await db.ref('names/' + lc(name)).remove();
+    let authGone = true;
+    try { await auth.currentUser.delete(); } catch { authGone = false; await auth.signOut(); }
+    ['aa.me', 'aa.favs', 'scl.blocks', 'scl.day', 'scl.ref', 'scl.terms', 'scl.passenger'].forEach(k => localStorage.removeItem(k));
+    logged = false;
+    alertBox(authGone ? 'Account cancellato. Pseudonimo, messaggi, vocali e dati sono stati eliminati.'
+      : 'Dati e messaggi cancellati. Per sicurezza Google chiede un accesso recente per chiudere anche il login: rientra e ripeti, oppure scrivi a ' + (GEST.email || 'il gestore') + '.');
+  } catch (e) { btn.disabled = false; btn.textContent = '🗑 Cancella il mio account'; toast('Cancellazione non riuscita: ' + (e.code || e.message)); }
+}
+function alertBox(msg){ $('kicked').querySelector('b').textContent = 'Fatto'; $('kicked').querySelector('p').textContent = msg; $('kickBack').textContent = 'Ricomincia'; $('kicked').hidden = false; }
+
+/* ---------- moderazione (solo il gestore) ---------- */
+async function checkAdmin(){
+  try { isAdmin = (await db.ref('names/' + ADMIN_NAME).once('value')).val() === ME.id; } catch { isAdmin = false; }
+  $('modBtn').hidden = !isAdmin;
+  if (!isAdmin) return;
+  db.ref('reports').on('value', s => { const n = s.numChildren(); $('modCount').textContent = n || ''; $('modBtn').classList.toggle('alert', n > 0); if (boardMode === 'mod') renderMod(s.val() || {}); });
+}
+$('modBtn').onclick = () => openBoard('mod');
+const REASONS = {minaccia: 'Minaccia', persona: 'Insulta persona reale', odio: 'Odio', sesso: 'Sessuale', dati: 'Dati personali', spam: 'Spam', altro: 'Altro'};
+let modRows = [];
+async function loadMod(){ const s = await db.ref('reports').once('value'); renderMod(s.val() || {}); }
+async function renderMod(all){
+  const yearAgo = Date.now() - 365 * 864e5;
+  modRows = Object.entries(all).map(([key, by]) => {
+    const list = Object.values(by || {}); const f = list[0] || {};
+    return {key, kind: f.kind, author: f.author, name: f.name, text: f.text, audio: f.audio, mid: f.mid, n: list.length,
+      t: Math.max(...list.map(x => x.t || 0)), reasons: [...new Set(list.map(x => REASONS[x.reason] || x.reason))], by: list.map(x => x.by).filter(Boolean)};
+  }).sort((a, b) => b.n - a.n || b.t - a.t);
+  for (const r of modRows) if (r.t && r.t < yearAgo) db.ref('reports/' + r.key).remove().catch(() => {}); // segnalazioni oltre 12 mesi
+  let bans = {}; try { bans = (await db.ref('bans').once('value')).val() || {}; } catch {}
+  $('boardBody').innerHTML = `<p class="fine">Segnalazioni da esaminare. “Cancella” toglie il contenuto, “Sospendi” blocca l’autore e cancella il contenuto. Tutto resta nel registro qui sotto finché non lo chiudi.</p>`
+    + (modRows.length ? modRows.map((r, i) => `<div class="modrow" data-i="${i}">
+      <div class="who"><b>${esc(r.name || '?')}</b><span>${r.kind === 'user' ? 'utente' : r.kind === 'dm' ? 'privato' : 'pubblico'} · ${r.n} 🚩 · ${r.t ? day(r.t) + ' ' + new Date(r.t).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}) : ''}</span></div>
+      <div class="txt">${esc(r.text || (r.audio ? '[messaggio vocale]' : r.kind === 'user' ? '[pseudonimo o comportamento]' : ''))}</div>
+      <div class="by">${esc(r.reasons.join(', '))}${r.by.length ? ' · da ' + esc(r.by.slice(0, 4).join(', ')) : ''}</div>
+      <div class="pop-row">${r.audio && r.kind === 'msg' ? '<button type="button" data-a="play">▶</button>' : ''}${r.kind === 'msg' ? '<button type="button" data-a="del">🗑 Cancella</button>' : ''}<button type="button" data-a="ban" class="danger">⛔ Sospendi</button><button type="button" data-a="ok">✓ Ignora</button></div></div>`).join('')
+      : '<div class="empty">Nessuna segnalazione aperta 🎉</div>')
+    + `<h3>Account sospesi</h3>` + (Object.keys(bans).length ? Object.entries(bans).map(([u, b]) => `<div class="modrow"><div class="who"><b>${esc(b.name || u)}</b><span>${b.t ? day(b.t) : ''}</span></div><div class="by">${esc(b.why || '')}</div><div class="pop-row"><button type="button" data-unban="${esc(u)}">Riattiva</button></div></div>`).join('') : '<div class="empty">Nessuno</div>');
+}
+async function modDelete(mid){ await db.ref('msgs/' + mid).remove(); await db.ref('audio/' + mid).remove().catch(() => {}); await db.ref('votes/' + mid).remove().catch(() => {}); }
+async function modAct(r, a){
+  try {
+    if (a === 'play') { const m = msgsById.get(r.mid) || {mid: r.mid, audio: true}; play(m); return; }
+    if (a === 'del' || a === 'ban') { if (r.kind === 'msg' && r.mid) await modDelete(r.mid); }
+    if (a === 'ban') {
+      await db.ref('bans/' + r.author).set({name: str(r.name, 20), why: r.reasons.join(', ').slice(0, 120), t: TS});
+      await db.ref('cars/' + r.author).remove().catch(() => {});
+      const s = await db.ref('msgs').orderByChild('uid').equalTo(r.author).limitToLast(50).once('value');
+      const ids = []; s.forEach(c => { ids.push(c.key); }); for (const id of ids) await modDelete(id).catch(() => {});
+    }
+    await db.ref('reports/' + r.key).remove();
+    toast(a === 'ban' ? `⛔ ${r.name} sospeso e contenuti rimossi` : a === 'del' ? '🗑 Contenuto rimosso' : 'Segnalazione chiusa');
+  } catch (e) { toast('Azione non riuscita: ' + (e.code || e.message)); }
+}
 
 connect();
 resume();

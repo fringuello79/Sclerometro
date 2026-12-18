@@ -28,8 +28,9 @@
   <a class="icon-btn coffee" id="coffee" href="https://www.paypal.com/donate/?business=alessandrof79%40virgilio.it&amp;currency_code=EUR&amp;amount=2&amp;item_name=Un+caff%C3%A8+per+lo+Sclerometro&amp;no_recurring=1" target="_blank" rel="noopener" title="Offrimi un caffè con PayPal">☕ <span>Offrimi un caffè</span></a>
   <button class="icon-btn" id="me" title="Torna alla mia auto" aria-label="Torna alla mia auto">📍</button>
   <button class="icon-btn hf" id="hfBadge" hidden title="Mani libere attive: tocca per spegnere">🎙 <span class="bl">Mani libere</span></button>
+  <button class="icon-btn" id="modBtn" hidden aria-pressed="false" title="Moderazione: segnalazioni e ban">🛡️ <span id="modCount"></span></button>
   <button class="icon-btn" id="meBtn" aria-pressed="false" title="Il tuo profilo, livello e sfida del giorno">👤</button>
-  <button class="icon-btn" id="topBtn" aria-pressed="false" title="Gli sclero più votati">🏆 <span class="bl">Classifica</span></button>
+  <button class="icon-btn" id="topBtn" aria-pressed="false" title="Gli sclero più votati">🏆 <span class="bl">Più votati</span></button>
   <button class="icon-btn" id="iraBtn" aria-pressed="false" title="Dove e quando si sclera di più">🔥 <span class="bl">Mappa dell’ira</span></button>
   <button class="icon-btn" id="favsBtn" title="I tuoi guidatori preferiti">★ <span id="favCount"></span></button>
   <button class="icon-btn" id="garageBtn" title="Cambia auto">🚗 <span class="bl">Garage</span></button>
@@ -39,6 +40,7 @@
 <aside id="feed" aria-label="Cosa si dice in strada">
   <h2>Cosa si urla in strada <button id="botsBtn" aria-pressed="true" title="Auto di prova intorno a te">Prova: sì</button></h2>
   <div id="list"><div class="empty">Ancora silenzio. Rompilo tu.</div></div>
+  <p class="legal-foot">Si sclera per ridere: ognuno risponde di ciò che dice. <a href="#regole" data-legal="regole">Regole</a> · <a href="#privacy" data-legal="privacy">Privacy</a> · <a href="#contatti" data-legal="contatti">Segnala un abuso</a></p>
 </aside>
 
 <aside id="board" class="hide" aria-labelledby="boardTitle">
@@ -75,6 +77,22 @@
 
 <div id="meter" role="status"><div class="row"><span>🎙 Sfogati pure</span><span id="mtime">0:00</span></div><div class="bar"><i id="mbar"></i></div><div class="row" style="margin-top:6px;font-size:14px"><span id="mdb">0 dB</span><span id="mrage">calmo</span></div><div class="live" id="mlive"></div></div>
 
+<div id="report" class="modal" hidden role="dialog" aria-labelledby="repTitle"><div class="mcard">
+  <div class="mhd"><b id="repTitle">🚩 Segnala</b><button type="button" class="mclose" data-close="report" aria-label="Chiudi">✕</button></div>
+  <p class="fine" id="repWhat"></p>
+  <div class="reasons" id="repReasons">
+    <button type="button" data-r="minaccia">🔪 Minaccia</button>
+    <button type="button" data-r="persona">🎯 Insulta una persona reale</button><button type="button" data-r="odio">🚫 Odio o discriminazione</button>
+    <button type="button" data-r="sesso">🔞 Contenuto sessuale</button><button type="button" data-r="dati">🪪 Dati personali o targhe</button>
+    <button type="button" data-r="spam">📢 Spam</button><button type="button" data-r="altro">❓ Altro</button>
+  </div>
+  <label class="fine"><input type="checkbox" id="repBlock"> Blocca anche questo utente: non lo vedrai e non ti scriverà più</label>
+</div></div>
+<div id="legal" class="modal" hidden role="dialog" aria-label="Regole, privacy e contatti"><div class="mcard big">
+  <div class="mhd"><div class="tabs" id="legalTabs"><button type="button" data-l="regole">Regole d’uso</button><button type="button" data-l="privacy">Privacy</button><button type="button" data-l="contatti">Contatti</button></div><button type="button" class="mclose" data-close="legal" aria-label="Chiudi">✕</button></div>
+  <div class="legal-body" id="legalBody"></div>
+</div></div>
+<div id="banned" hidden><div class="card"><b>Account sospeso</b><p id="banWhy"></p><p class="fine" id="banHow"></p></div></div>
 <div id="kicked" hidden><div class="card"><b>Sei entrato da un altro dispositivo</b><p>Il tuo pseudonimo può guidare una sola auto alla volta, quindi qui ti ho fermato.</p><button type="button" id="kickBack">Usa lo Sclerometro qui</button></div></div>
 <button type="button" id="recenter" hidden aria-label="Torna alla mia auto"><span>🎯</span> Torna alla mia auto</button>
 <form id="composer" autocomplete="off">
@@ -123,11 +141,12 @@
       <div class="err" id="err"></div>
       <p class="fine" id="loginHint">Pseudonimo nuovo: lo registri ora. Già tuo: entri con la tua password.</p>
     </div>
+    <label class="terms" id="termsBox"><input type="checkbox" id="terms"> <span>Ho <b>18 anni o più</b>, accetto <a href="#regole" data-legal="regole">Regole</a> e <a href="#privacy" data-legal="privacy">Privacy</a>. Qui ci si insulta <b>per gioco</b>: se te la prendi, non entrare. <b>Rispondo io di ciò che dico.</b></span></label>
     <div class="actions">
       <button id="go">Parti da dove sei</button>
       <button id="nogeo">Entra senza GPS</button>
     </div>
-    <p class="fine foot">La posizione serve solo a mettere la tua auto sulla mappa; senza permesso entri in un punto a caso d'Italia. Ti piace? <a href="https://www.paypal.com/donate/?business=alessandrof79%40virgilio.it&amp;currency_code=EUR&amp;amount=2&amp;item_name=Un+caff%C3%A8+per+lo+Sclerometro&amp;no_recurring=1" target="_blank" rel="noopener">☕ Offrimi un caffè</a></p>
+    <p class="fine foot">La posizione serve solo a mettere la tua auto sulla mappa; senza permesso entri in un punto a caso d'Italia. <a href="#contatti" data-legal="contatti">Contatti</a> · Ti piace? <a href="https://www.paypal.com/donate/?business=alessandrof79%40virgilio.it&amp;currency_code=EUR&amp;amount=2&amp;item_name=Un+caff%C3%A8+per+lo+Sclerometro&amp;no_recurring=1" target="_blank" rel="noopener">☕ Offrimi un caffè</a></p>
   </div>
 </div>
 
@@ -141,6 +160,8 @@
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
+<script src="gestore.js"></script>
+<script src="regole.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
