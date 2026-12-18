@@ -190,3 +190,58 @@ header .grow{flex:1}
 .pop .honk{background:var(--sky)}
 @media(max-width:700px){.bl,.kl{display:none}#board{top:auto;bottom:96px;max-height:45vh}}
 @media(max-width:1500px){.bl,.kl,.coffee span{display:none}}
+
+.tabs{display:flex;gap:6px}.tabs button{flex:1;min-height:38px;border:2px solid var(--ink);background:#fff;border-radius:12px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--sun)}
+.rank.wk{cursor:pointer}
+.me-hd{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center}
+.me-hd svg{width:40px;height:70px}.me-hd b{font-size:20px}
+.lvl{font-weight:600;color:var(--tomato)}
+.xp{height:12px;border-radius:6px;background:var(--soft);overflow:hidden;margin:4px 0;border:2px solid var(--ink)}
+.xp i{display:block;height:100%;background:linear-gradient(90deg,var(--sun),var(--tomato))}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center;font-size:12px}
+.stats div{background:var(--soft);border-radius:12px;padding:6px 2px}.stats b{display:block;font-size:20px}
+.challenge{border:3px dashed var(--tomato);border-radius:14px;padding:8px 10px;background:#fff4ef}
+.challenge.done{border-color:#3ccf5a;background:#effbea}
+.challenge b{display:block;font-size:16px}
+.big{background:var(--tomato);color:#fff;border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink)}
+.badges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.badge{text-align:center;font-size:11px;font-weight:600;background:var(--soft);border-radius:12px;padding:6px 2px;opacity:.45;filter:grayscale(1)}
+.badge.on{opacity:1;filter:none;background:#fff3c4;border:2px solid var(--sun)}
+.badge span{display:block;font-size:24px}.badge small{display:block;font-weight:400;opacity:.8}
+.opt{background:var(--soft);border:2px solid var(--ink);text-align:left}
+.hf{background:var(--tomato)!important;color:#fff;animation:pulse 1.4s infinite}
+.tag.share{min-height:auto;cursor:pointer;background:#fff}
+#drive{position:fixed;z-index:1002;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 86px);width:min(520px,calc(100vw - 20px));background:var(--ink);color:#fff;border-radius:18px;padding:12px 14px;display:grid;gap:6px;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+#drive[hidden]{display:none}
+#drive b{color:var(--sun);font-size:18px}
+#drive div{display:flex;gap:8px;flex-wrap:wrap}#drive button{flex:1}
+#driveHf{background:var(--tomato);color:#fff}#drivePass{background:#fff;color:var(--ink)}
+#share{position:fixed;inset:0;z-index:2500;background:rgba(29,27,46,.6);display:grid;place-items:center;padding:12px;overflow-y:auto}
+#share.hide{display:none}
+.sh-card{background:var(--paper);border:4px solid var(--ink);border-radius:24px;box-shadow:0 8px 0 var(--ink);width:min(440px,100%);padding:14px;display:grid;gap:10px}
+.sh-hd{display:flex;justify-content:space-between;align-items:center;font-size:18px}.sh-hd button{min-height:36px;background:var(--soft)}
+#shareImg{width:100%;aspect-ratio:4/5;object-fit:contain;background:var(--soft);border-radius:14px;border:2px solid var(--ink)}
+.sh-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.sh-btns a,.sh-btns button{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;border:2px solid var(--ink);background:#fff;color:var(--ink);font-weight:600;text-decoration:none;font-size:14px;padding:0 6px;text-align:center}
+.sh-btns .main{grid-column:1/-1;background:var(--tomato);color:#fff}.sh-btns .wa{background:#25d366;color:#fff}
+#shareText{width:100%;border:2px solid var(--ink);border-radius:12px;padding:8px;font:inherit;font-size:14px;resize:none;background:#fff}
+.burst{position:fixed;top:55vh;z-index:3000;font-size:34px;pointer-events:none;animation:burst 1.6s ease-out forwards}
+@keyframes burst{0%{transform:translate(0,0) scale(.4);opacity:1}100%{transform:translate(var(--dx),-55vh) scale(1.3);opacity:0}}
+.bubble .vote{white-space:nowrap}
+/* scelta maschio o femmina */
+.sexes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sexes button{background:var(--paper);border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px}
+.sexes button span{font-size:24px}
+.sexes button[aria-pressed=true]{background:var(--ink);color:var(--sun)}
+/* pulsante per tornare alla propria auto (compare quando sposti la mappa) */
+#recenter{position:fixed;z-index:1000;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 84px);display:flex;align-items:center;gap:8px;background:var(--sun);color:var(--ink);border:3px solid var(--ink);border-radius:999px;box-shadow:0 5px 0 var(--ink);font-weight:700;padding:0 16px;min-height:52px;animation:rpop .25s ease-out}
+#recenter[hidden]{display:none}
+#recenter span{font-size:24px;animation:wob 1.6s ease-in-out infinite}
+#recenter:active{transform:translateX(-50%) translateY(3px);box-shadow:0 2px 0 var(--ink)}
+@keyframes rpop{from{scale:.6;opacity:0}to{scale:1;opacity:1}}
+@keyframes wob{0%,100%{transform:rotate(0)}50%{transform:rotate(20deg)}}
+@media (max-width:520px){#recenter{padding:0 12px;min-height:50px}}
+body:has(#drive:not([hidden])) #recenter,body:has(#meter.on) #recenter{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 190px)}
+
+[hidden]{display:none!important}

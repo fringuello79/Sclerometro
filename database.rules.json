@@ -13,6 +13,16 @@
           "$f": { ".validate": "newData.isString() && newData.val().length <= 20" }
         },
         "t": { ".validate": "newData.isNumber()" },
+        "streak": {
+          "last": { ".validate": "newData.isString() && newData.val().length === 10" },
+          "n": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000" },
+          "best": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000" },
+          "$x": { ".validate": false }
+        },
+        "ch": { "$day": { ".validate": "$day.length === 10 && newData.isString() && newData.val().length <= 20" } },
+        "ref": { ".validate": "newData.isString() && newData.val().length <= 20 && !data.exists()" },
+        "king": { ".validate": "newData.isBoolean()" },
+        "sex": { ".validate": "newData.val() === 'm' || newData.val() === 'f'" },
         "$other": { ".validate": false }
       }
     },
@@ -24,12 +34,23 @@
         "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
         "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
         "t": { ".validate": "newData.val() === now" },
-        "city": { ".validate": "newData.isString() && newData.val().length <= 60" }
+        "city": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "lvl": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99" },
+        "sex": { ".validate": "newData.val() === 'm' || newData.val() === 'f'" }
+      }
+    },
+    "refs": {
+      "$name": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('users/' + $uid).exists()",
+          ".validate": "newData.val() === now && $name !== root.child('users/' + $uid + '/name').val().toLowerCase()"
+        }
       }
     },
     "msgs": {
       ".read": "auth != null",
-      ".indexOn": ["t", "score"],
+      ".indexOn": ["t", "score", "uid"],
       "$mid": {
         ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid",
         ".validate": "newData.hasChildren(['uid', 'name', 't', 'lat', 'lng']) && newData.child('name').val() === root.child('users/' + newData.child('uid').val() + '/name').val()",

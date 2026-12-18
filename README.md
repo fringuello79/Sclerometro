@@ -8,7 +8,7 @@ La mappa giocosa delle auto arrabbiate. Ogni automobilista collegato è un'autom
 
 ## Cosa c'è
 
-- **Garage:** 6 modelli e qualsiasi colore.
+- **Garage:** 6 modelli, qualsiasi colore e la scelta maschio o femmina (i testi si adattano: "arrabbiata", "Sclerata del giorno", "Bentornata").
 - **Pseudonimo con password:** è un vero account, vale da qualsiasi telefono o computer e nessun altro può usarlo.
 - **Posizione dal GPS**, solo dopo il permesso. Senza permesso entri in una città italiana a caso.
 - **Messaggi scritti e vocali** (fino a 20 secondi) in una nuvoletta sopra l'auto. Tocca la nuvoletta per ascoltare il vocale. Su Chrome il vocale viene anche trascritto.
@@ -20,6 +20,12 @@ La mappa giocosa delle auto arrabbiate. Ogni automobilista collegato è un'autom
 - **★ Preferiti:** salvati nel tuo account. Vedi chi è online, a che distanza e quanto è arrabbiato.
 - **Messaggi privati:** tocca un'automobilina e scrivi. Li leggete solo voi due.
 - **Mappa:** strade vere di OpenStreetMap in stile videogioco (OpenFreeMap), senza chiavi da configurare.
+- **🎯 Torna alla mia auto:** la mappa segue la tua auto finché non la sposti tu. Se la trascini o fai zoom per guardare altrove resta ferma, e compare il pulsante giallo per tornare alla tua auto.
+- **📤 Condivisione:** ogni sclero diventa una cartolina da mandare su WhatsApp, Telegram o X, con il link che apre lo Sclerometro proprio lì.
+- **🤝 Inviti:** chi entra dal tuo link conta per te.
+- **Livelli, medaglie, sfida del giorno e serie di giorni consecutivi** nel tuo profilo 👤.
+- **🏆 Classifiche della settimana:** sclero, autisti e città.
+- **🎙️ Mani libere:** quando guidi la tastiera si blocca; con le mani libere basta urlare e il vocale parte da solo.
 - **Auto di prova:** spente di serie, si accendono da 💬 → "Prova".
 
 ## Metterlo online con GitHub Pages

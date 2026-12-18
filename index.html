@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sclerometro</title>
+<meta property="og:title" content="Sclerometro: quanto sei sclerato al volante?">
+<meta property="og:description" content="Urla nel traffico e guarda la tua auto tremare e diventare rossa. Vota gli sclero più belli d'Italia e sfida i tuoi amici.">
+<meta property="og:image" content="https://fringuello79.github.io/sclerometro/og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffd23f">
 <meta name="description" content="Sclerometro: mappa giocosa vista dall'alto: ogni automobilista collegato è un'automobilina sulla strada, manda messaggi scritti o vocali e più urla più la sua auto trema e diventa rossa.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">
@@ -17,10 +23,12 @@
 <header>
   <div class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#ff4d3d" stroke="#1d1b2e" stroke-width="3"/><path d="M11 16l6 3M29 16l-6 3M13 28c4-4 10-4 14 0" stroke="#1d1b2e" stroke-width="3" fill="none" stroke-linecap="round"/></svg><span>Sclerometro</span></div>
   <div class="pill" id="count">0 auto in strada</div>
-  <button class="pill king" id="king" hidden title="Chi ha sclerato di più oggi">👑 <span class="kl">Sclerato del giorno:</span> <b id="kingName"></b></button>
+  <button class="pill king" id="king" hidden title="Chi ha sclerato di più oggi">👑 <span class="kl" id="kingLabel">Sclerato del giorno:</span> <b id="kingName"></b></button>
   <div class="grow"></div>
   <a class="icon-btn coffee" id="coffee" href="https://www.paypal.com/donate/?business=alessandrof79%40virgilio.it&amp;currency_code=EUR&amp;amount=2&amp;item_name=Un+caff%C3%A8+per+lo+Sclerometro&amp;no_recurring=1" target="_blank" rel="noopener" title="Offrimi un caffè con PayPal">☕ <span>Offrimi un caffè</span></a>
   <button class="icon-btn" id="me" title="Torna alla mia auto" aria-label="Torna alla mia auto">📍</button>
+  <button class="icon-btn hf" id="hfBadge" hidden title="Mani libere attive: tocca per spegnere">🎙 <span class="bl">Mani libere</span></button>
+  <button class="icon-btn" id="meBtn" aria-pressed="false" title="Il tuo profilo, livello e sfida del giorno">👤</button>
   <button class="icon-btn" id="topBtn" aria-pressed="false" title="Gli sclero più votati">🏆 <span class="bl">Classifica</span></button>
   <button class="icon-btn" id="iraBtn" aria-pressed="false" title="Dove e quando si sclera di più">🔥 <span class="bl">Mappa dell’ira</span></button>
   <button class="icon-btn" id="favsBtn" title="I tuoi guidatori preferiti">★ <span id="favCount"></span></button>
@@ -44,8 +52,30 @@
   <form class="favadd" id="favAdd"><input id="favName" maxlength="20" placeholder="Pseudonimo" aria-label="Aggiungi un preferito"><button>Aggiungi</button></form>
 </aside>
 
+<div id="drive" hidden role="alert">
+  <b>🚗 Stai guidando</b><span>Tieni gli occhi sulla strada: con le mani libere basta urlare e lo sclero parte da solo.</span>
+  <div><button type="button" id="driveHf">🎙 Attiva mani libere</button><button type="button" id="drivePass">Sono passeggero</button></div>
+</div>
+
+<div id="share" class="hide" role="dialog" aria-label="Condividi lo sclero">
+  <div class="sh-card">
+    <div class="sh-hd"><b>Fai girare lo sclero 📤</b><button type="button" id="shareClose" aria-label="Chiudi">✕</button></div>
+    <img id="shareImg" alt="Cartolina dello sclero">
+    <div class="sh-btns">
+      <button type="button" id="shareNative" class="main">Condividi</button>
+      <a id="shareWa" target="_blank" rel="noopener" class="wa">WhatsApp</a>
+      <a id="shareTg" target="_blank" rel="noopener">Telegram</a>
+      <a id="shareX" target="_blank" rel="noopener">X</a>
+      <a id="shareDl" download="sclero.png">Scarica immagine</a>
+      <button type="button" id="shareCopy">Copia link</button>
+    </div>
+    <textarea id="shareText" rows="3" readonly aria-label="Testo da condividere"></textarea>
+  </div>
+</div>
+
 <div id="meter" role="status"><div class="row"><span>🎙 Sfogati pure</span><span id="mtime">0:00</span></div><div class="bar"><i id="mbar"></i></div><div class="row" style="margin-top:6px;font-size:14px"><span id="mdb">0 dB</span><span id="mrage">calmo</span></div><div class="live" id="mlive"></div></div>
 
+<button type="button" id="recenter" hidden aria-label="Torna alla mia auto"><span>🎯</span> Torna alla mia auto</button>
 <form id="composer" autocomplete="off">
   <input id="text" maxlength="280" placeholder="Scrivi cosa ne pensi del traffico…" aria-label="Messaggio">
   <button id="send" type="submit">Invia</button>
@@ -55,12 +85,19 @@
 <div id="garage">
   <div class="card" role="dialog" aria-labelledby="gtitle">
     <h1 id="gtitle">Scegli la tua auto e sfogati</h1>
-    <p>Mettiti in strada con gli altri automobilisti. Più urli, più la tua macchinina trema e diventa rossa.</p>
+    <p id="gsub">Mettiti in strada con gli altri automobilisti. Più urli, più la tua macchinina trema e diventa rossa.</p>
     <div class="stage">
       <div class="road" id="preview"></div>
       <div>
         <div class="label">Modello</div>
         <div class="models" id="models"></div>
+      </div>
+    </div>
+    <div>
+      <div class="label">Sesso</div>
+      <div class="sexes" id="sexes" role="group" aria-label="Sesso">
+        <button type="button" data-s="m" aria-pressed="false"><span>👨</span> Maschio</button>
+        <button type="button" data-s="f" aria-pressed="false"><span>👩</span> Femmina</button>
       </div>
     </div>
     <div>
