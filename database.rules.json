@@ -7,23 +7,57 @@
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid",
         "name": {
-          ".validate": "newData.isString() && newData.val().toLowerCase() + '@sclerometro.app' === auth.token.email"
+          ".validate": "newData.isString() && root.child('names/' + newData.val().toLowerCase()).val() === auth.uid && (!data.exists() || data.val() === newData.val())"
         },
         "favs": {
-          "$f": { ".validate": "newData.isString() && newData.val().length <= 20" }
+          "$f": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          }
         },
-        "t": { ".validate": "newData.isNumber()" },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
         "streak": {
-          "last": { ".validate": "newData.isString() && newData.val().length === 10" },
-          "n": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000" },
-          "best": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000" },
-          "$x": { ".validate": false }
+          "last": {
+            ".validate": "newData.isString() && newData.val().length === 10"
+          },
+          "n": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000"
+          },
+          "best": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000"
+          },
+          "$x": {
+            ".validate": false
+          }
         },
-        "ch": { "$day": { ".validate": "$day.length === 10 && newData.isString() && newData.val().length <= 20" } },
-        "ref": { ".validate": "newData.isString() && newData.val().length <= 20 && !data.exists()" },
-        "king": { ".validate": "newData.isBoolean()" },
-        "sex": { ".validate": "newData.val() === 'm' || newData.val() === 'f'" },
-        "$other": { ".validate": false }
+        "ch": {
+          "$day": {
+            ".validate": "$day.length === 10 && newData.isString() && newData.val().length <= 20"
+          }
+        },
+        "ref": {
+          ".validate": "newData.isString() && newData.val().length <= 20 && !data.exists()"
+        },
+        "king": {
+          ".validate": "newData.isBoolean()"
+        },
+        "sex": {
+          ".validate": "newData.val() === 'm' || newData.val() === 'f'"
+        },
+        "sess": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "names": {
+      ".read": true,
+      "$n": {
+        ".write": "auth != null && !data.exists() && newData.val() === auth.uid && (!root.child('users/' + auth.uid + '/name').exists() || root.child('users/' + auth.uid + '/name').val().toLowerCase() === $n)",
+        ".validate": "newData.isString() && $n.matches(/^[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]$/)"
       }
     },
     "cars": {
@@ -31,12 +65,24 @@
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.hasChildren(['name', 'lat', 'lng', 't']) && newData.child('name').val() === root.child('users/' + $uid + '/name').val()",
-        "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
-        "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
-        "t": { ".validate": "newData.val() === now" },
-        "city": { ".validate": "newData.isString() && newData.val().length <= 60" },
-        "lvl": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99" },
-        "sex": { ".validate": "newData.val() === 'm' || newData.val() === 'f'" }
+        "lat": {
+          ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+        },
+        "lng": {
+          ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+        },
+        "t": {
+          ".validate": "newData.val() === now"
+        },
+        "city": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "lvl": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99"
+        },
+        "sex": {
+          ".validate": "newData.val() === 'm' || newData.val() === 'f'"
+        }
       }
     },
     "refs": {
@@ -50,15 +96,29 @@
     },
     "msgs": {
       ".read": "auth != null",
-      ".indexOn": ["t", "score", "uid"],
+      ".indexOn": [
+        "t",
+        "score",
+        "uid"
+      ],
       "$mid": {
         ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid",
         ".validate": "newData.hasChildren(['uid', 'name', 't', 'lat', 'lng']) && newData.child('name').val() === root.child('users/' + newData.child('uid').val() + '/name').val()",
-        "text": { ".validate": "newData.isString() && newData.val().length <= 280" },
-        "t": { ".validate": "(!data.exists() && newData.val() === now) || newData.val() === data.val()" },
-        "up": { ".write": "auth != null && data.exists() && newData.val() === data.val() + 1 && root.child('votes/' + $mid + '/' + auth.uid).val() === 'up'" },
-        "lol": { ".write": "auth != null && data.exists() && newData.val() === data.val() + 1 && root.child('votes/' + $mid + '/' + auth.uid).val() === 'lol'" },
-        "score": { ".write": "auth != null && data.exists() && newData.val() === data.val() + 1 && root.child('votes/' + $mid + '/' + auth.uid).exists()" }
+        "text": {
+          ".validate": "newData.isString() && newData.val().length <= 280"
+        },
+        "t": {
+          ".validate": "(!data.exists() && newData.val() === now) || newData.val() === data.val()"
+        },
+        "up": {
+          ".write": "auth != null && data.exists() && newData.val() === data.val() + 1 && root.child('votes/' + $mid + '/' + auth.uid).val() === 'up'"
+        },
+        "lol": {
+          ".write": "auth != null && data.exists() && newData.val() === data.val() + 1 && root.child('votes/' + $mid + '/' + auth.uid).val() === 'lol'"
+        },
+        "score": {
+          ".write": "auth != null && data.exists() && newData.val() === data.val() + 1 && root.child('votes/' + $mid + '/' + auth.uid).exists()"
+        }
       }
     },
     "audio": {
@@ -80,7 +140,9 @@
     "dms": {
       "$to": {
         ".read": "auth != null && auth.uid === $to",
-        ".indexOn": ["t"],
+        ".indexOn": [
+          "t"
+        ],
         "$mid": {
           ".write": "auth != null && !data.exists() && newData.child('from').val() === auth.uid",
           ".validate": "newData.hasChildren(['from', 'name', 't']) && newData.child('text').isString() && newData.child('text').val().length <= 280 && newData.child('name').val() === root.child('users/' + auth.uid + '/name').val()"

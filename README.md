@@ -9,7 +9,7 @@ La mappa giocosa delle auto arrabbiate. Ogni automobilista collegato è un'autom
 ## Cosa c'è
 
 - **Garage:** 6 modelli, qualsiasi colore e la scelta maschio o femmina (i testi si adattano: "arrabbiata", "Sclerata del giorno", "Bentornata").
-- **Pseudonimo con password:** è un vero account, vale da qualsiasi telefono o computer e nessun altro può usarlo.
+- **Accesso:** "Entra con Google" (consigliato, niente password da ricordare) oppure pseudonimo e password. Ogni pseudonimo è di una sola persona, anche cambiando maiuscole e minuscole: mentre lo scrivi ti dice se è libero. Un account guida una sola auto alla volta: se entri da un altro telefono o scheda, il primo si ferma.
 - **Posizione dal GPS**, solo dopo il permesso. Senza permesso entri in una città italiana a caso.
 - **Messaggi scritti e vocali** (fino a 20 secondi) in una nuvoletta sopra l'auto. Tocca la nuvoletta per ascoltare il vocale. Su Chrome il vocale viene anche trascritto.
 - **Rabbia:** contano i decibel, le parolacce, le MAIUSCOLE e i punti esclamativi. L'auto trema, diventa rossa e fuma.
@@ -42,6 +42,7 @@ Progetto Firebase `sclerometro-c0052` (piano gratuito Spark), con Authentication
 - `firebase-config.js`: i dati di collegamento. Non sono segreti.
 - `database.rules.json`: le regole di sicurezza, già pubblicate nella console (Realtime Database → Rules). Se le cambi qui, incollale di nuovo lì.
 - Lo pseudonimo diventa l'account `pseudonimo@sclerometro.app` su Firebase: lettere senza accenti, numeri, `-` e `_`, da 3 a 20 caratteri.
+- Accesso con Google attivo in Authentication → Sign-in method.
 - Se il sito sta su un dominio diverso da `fringuello79.github.io`, aggiungilo in Authentication → Settings → Authorized domains.
 
 Il piano gratuito regge 100 persone collegate insieme e 1 GB di dati. I vocali sono salvati nel database e vengono scaricati solo quando qualcuno li ascolta.

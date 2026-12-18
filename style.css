@@ -245,3 +245,15 @@ header .grow{flex:1}
 body:has(#drive:not([hidden])) #recenter,body:has(#meter.on) #recenter{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 190px)}
 
 [hidden]{display:none!important}
+/* accesso con Google e pseudonimo unico */
+#google{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);font-weight:700;min-height:52px}
+#google small{background:var(--sun);border:2px solid var(--ink);border-radius:999px;padding:0 8px;font-size:12px}
+.or{display:flex;align-items:center;gap:8px;margin:10px 0 8px;font-size:13px;opacity:.75}
+.or::before,.or::after{content:"";flex:1;border-top:2px dashed var(--ink);opacity:.4}
+.login.one{grid-template-columns:minmax(0,1fr)}
+.nstate{font-size:13px;font-weight:600;min-height:0}
+.nstate.ok{color:#1f8a3a}.nstate.no{color:#c4271a}.nstate.warn{color:#8a5a00}
+#kicked{position:fixed;inset:0;z-index:3000;background:rgba(29,27,46,.7);display:grid;place-items:center;padding:16px}
+#kicked .card{background:var(--paper);border:3px solid var(--ink);border-radius:20px;box-shadow:0 6px 0 var(--ink);padding:18px;max-width:380px;display:grid;gap:8px;text-align:center}
+#kicked b{font-size:20px}
+#kicked button{background:var(--tomato);color:#fff}

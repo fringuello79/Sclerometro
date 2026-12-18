@@ -388,19 +388,58 @@ function connect(){
   if (!CFG || !window.firebase) { offline(); window.__ready(false); return; }
   firebase.initializeApp(CFG);
   auth = firebase.auth(); db = firebase.database(); TS = firebase.database.ServerValue.TIMESTAMP;
-  if (QS.has('emu')) { auth.useEmulator('http://localhost:9099', {disableWarnings: true}); db.useEmulator('localhost', 9000); }
+  if (QS.has('emu')) { auth.useEmulator('http://localhost:9099', {disableWarnings: true}); db.useEmulator('localhost', 9000); window.__auth = auth; }
   online = true;
   let first = true;
   auth.onAuthStateChanged(async u => {
-    if (u) await signedIn(u);
+    if (!u) { pendingUser = null; if (!first) showWho(); }
+    else if (!registering) await signedIn(u);
     if (first) { first = false; window.__ready(true); }
   });
+}
+/* pseudonimi unici: names/<pseudonimo in minuscolo> = uid del proprietario */
+let pendingUser = null, registering = false;
+async function claimName(uid, name){
+  const ref = db.ref('names/' + lc(name));
+  const cur = (await ref.once('value')).val();
+  if (cur === uid) return true;
+  if (cur) return false;
+  try { await ref.set(uid); return true; } catch { return false; }
+}
+/* un account alla volta: se entri da un altro telefono o scheda, qui ti fermi */
+const SESS = Math.random().toString(36).slice(2, 12);
+let sessRef = null;
+function watchSession(uid){
+  if (sessRef) return;
+  sessRef = db.ref('users/' + uid + '/sess');
+  sessRef.set(SESS).then(() => sessRef.on('value', s => { if (s.val() && s.val() !== SESS) kicked(); })).catch(() => {});
+}
+function kicked(){
+  if (!logged) return;
+  logged = false;
+  try { db.ref('cars/' + ME.id).onDisconnect().cancel(); sessRef.off(); db.goOffline(); } catch {}
+  const c = cars.get(ME.id); if (c) removeCar(ME.id);
+  $('kicked').querySelector('b').textContent = gx(ME.sex, 'Sei entrato', 'Sei entrata') + ' da un altro dispositivo';
+  $('kicked').hidden = false;
 }
 function offline(){ online = false; toast('Database non configurato: modalità prova, solo sul tuo schermo'); }
 async function signedIn(u){
   const snap = await db.ref('users/' + u.uid).once('value');
   const prof = snap.val() || {};
-  ME.id = u.uid; ME.name = prof.name || ME.name; logged = true; loginAt = Date.now();
+  if (!prof.name && !u.providerData.some(p => p.providerId === 'google.com')) { await auth.signOut(); return; } // registrazione a metà: si rifà dal garage
+  if (!prof.name) { // account Google nuovo: manca ancora lo pseudonimo
+    pendingUser = u; logged = false; showWho();
+    $('garage').classList.remove('hide');
+    $('err').textContent = ''; toast('Ciao! Ora scegli il tuo pseudonimo e parti');
+    return;
+  }
+  // ogni pseudonimo appartiene a un solo account (vale anche per i vecchi account)
+  if (!(await claimName(u.uid, prof.name))) {
+    await auth.signOut(); $('err').textContent = `Lo pseudonimo ${prof.name} è già di un altro account.`; return;
+  }
+  pendingUser = null;
+  ME.id = u.uid; ME.name = prof.name; logged = true; loginAt = Date.now();
+  watchSession(u.uid);
   if (ME.sex && prof.sex !== ME.sex) db.ref('users/' + u.uid + '/sex').set(ME.sex).catch(() => {});
   else if (!ME.sex && prof.sex) { ME.sex = prof.sex; renderGarage(); }
   favs = [...new Set([...Object.values(prof.favs || {}), ...favs])];
@@ -713,9 +752,43 @@ renderGarage();
 
 /* ---------- pseudonimo e accesso ---------- */
 function showWho(){
-  $('who').hidden = !logged; $('loginBox').hidden = logged; $('loginHint').hidden = logged;
-  $('whoName').textContent = 'Sei ' + ME.name;
+  const pend = !!pendingUser && !logged;
+  $('who').hidden = !logged; $('loginBox').hidden = logged; $('loginHint').hidden = logged || pend;
+  $('googleBox').hidden = logged || pend;
+  $('pw').hidden = pend; $('loginBox').classList.toggle('one', pend);
+  $('pendHint').hidden = !pend;
+  if (pend) $('pendHint').textContent = `Entrato con Google${pendingUser.email ? ' (' + pendingUser.email + ')' : ''}. Scegli lo pseudonimo che vedranno gli altri: sarà solo tuo.`;
+  $('whoName').textContent = 'Sei ' + ME.name + (auth?.currentUser?.providerData?.some(p => p.providerId === 'google.com') ? ' · con Google' : '');
+  checkName();
 }
+/* mentre scrivi ti dico subito se lo pseudonimo è libero */
+let nameT = 0;
+async function checkName(){
+  const el = $('nameState'); if (!el) return;
+  const n = $('name').value.trim();
+  if (logged || !db || !NAME_OK.test(n)) { el.textContent = ''; el.className = 'nstate'; return; }
+  try {
+    const owner = (await db.ref('names/' + lc(n)).once('value')).val();
+    if (n !== $('name').value.trim()) return;
+    if (!owner) { el.textContent = '✓ libero'; el.className = 'nstate ok'; }
+    else if (pendingUser) { el.textContent = '✗ già preso'; el.className = 'nstate no'; }
+    else { el.textContent = 'già registrato: se è tuo, metti la tua password'; el.className = 'nstate warn'; }
+  } catch { el.textContent = ''; }
+}
+$('name').addEventListener('input', () => { clearTimeout(nameT); nameT = setTimeout(checkName, 350); });
+async function googleLogin(){
+  $('err').textContent = '';
+  if (!(await serverReady)) { $('err').textContent = 'Il database non risponde, riprova tra poco.'; return; }
+  const prov = new firebase.auth.GoogleAuthProvider();
+  prov.setCustomParameters({prompt: 'select_account'});
+  try { await auth.signInWithPopup(prov); }
+  catch (e) {
+    if (/popup-blocked|operation-not-supported/.test(e.code || '')) return auth.signInWithRedirect(prov);
+    if (!/popup-closed|cancelled-popup/.test(e.code || '')) $('err').textContent = 'Accesso con Google non riuscito (' + (e.code || e.message) + ')';
+  }
+}
+$('google').onclick = googleLogin;
+$('kickBack').onclick = () => location.reload();
 // Lo pseudonimo diventa l'account: pseudonimo@sclerometro.app con la password scelta (Firebase Authentication).
 const NAME_OK = /^[A-Za-z0-9][A-Za-z0-9_-]{1,18}[A-Za-z0-9]$/;
 const mail = n => n.toLowerCase() + '@sclerometro.app';
@@ -728,16 +801,33 @@ async function ensureLogin(){
   $('go').disabled = $('nogeo').disabled = true; $('err').textContent = 'Controllo lo pseudonimo…';
   try {
     const ok = await serverReady;
-    if (!ok) { ME.name = name; logged = true; $('err').textContent = ''; return true; } // senza database: nome solo locale
+    if (!ok) { $('err').textContent = 'Il database non risponde: controlla la connessione e riprova.'; return false; }
+    if (pendingUser) { // account Google: registro lo pseudonimo
+      const u = pendingUser;
+      if (!(await claimName(u.uid, name))) { $('err').textContent = `Lo pseudonimo ${name} è già preso: scegline un altro.`; return false; }
+      await db.ref('users/' + u.uid).set({name, sex: ME.sex, t: TS});
+      await signedIn(u);
+      toast(`${gx(ME.sex, 'Benvenuto', 'Benvenuta')}, ${ME.name}! Pseudonimo registrato.`);
+      refreshMe(); $('err').textContent = '';
+      return true;
+    }
     if (pw.length < 6) { $('err').textContent = 'La password deve avere almeno 6 caratteri.'; return false; }
     let cred, created = false;
+    registering = true;
     try { cred = await auth.createUserWithEmailAndPassword(mail(name), pw); created = true; }
     catch (e) {
       if (e.code !== 'auth/email-already-in-use') throw e;
       try { cred = await auth.signInWithEmailAndPassword(mail(name), pw); }
-      catch { $('err').textContent = 'Pseudonimo già preso, o password sbagliata.'; return false; }
+      catch { $('err').textContent = `Lo pseudonimo ${name} è già registrato e la password non è quella giusta.`; return false; }
     }
-    if (created) await db.ref('users/' + cred.user.uid).set({name, sex: ME.sex, t: TS});
+    if (created || !(await db.ref('users/' + cred.user.uid + '/name').once('value')).exists()) {
+      // lo pseudonimo potrebbe essere già di un account Google: in quel caso annullo la registrazione
+      if (!(await claimName(cred.user.uid, name))) {
+        if (created) { try { await cred.user.delete(); } catch { await auth.signOut(); } } else await auth.signOut();
+        $('err').textContent = `Lo pseudonimo ${name} è già preso: scegline un altro.`; return false;
+      }
+      await db.ref('users/' + cred.user.uid).set({name, sex: ME.sex, t: TS});
+    }
     await signedIn(cred.user);
     $('pw').value = ''; $('err').textContent = '';
     toast(created ? `${gx(ME.sex, 'Benvenuto', 'Benvenuta')}, ${ME.name}! Pseudonimo registrato.` : `${gx(ME.sex, 'Bentornato', 'Bentornata')}, ${ME.name}!`);
@@ -746,12 +836,13 @@ async function ensureLogin(){
   } catch (e) {
     $('err').textContent = e.code === 'auth/network-request-failed' ? 'Connessione assente, riprova.' : 'Accesso non riuscito (' + (e.code || e.message) + ')';
     return false;
-  } finally { $('go').disabled = $('nogeo').disabled = false; }
+  } finally { registering = false; $('go').disabled = $('nogeo').disabled = false; }
 }
 async function resume(){ await serverReady; if (logged) showWho(); }
 $('logout').onclick = async () => {
   if (online && logged) { try { await db.ref('cars/' + ME.id).remove(); await auth.signOut(); } catch {} }
-  logged = false; showWho(); location.reload();
+  try { if (sessRef) { sessRef.off(); } } catch {}
+  logged = false; pendingUser = null; showWho(); location.reload();
 };
 
 /* ---------- preferiti ---------- */
